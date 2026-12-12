@@ -1,7 +1,17 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { Camera, Flag, Mic, Send, Sparkles, Square, ThumbsDown, ThumbsUp } from "lucide-react";
+import {
+  ArrowUpRight,
+  Camera,
+  Flag,
+  Mic,
+  Send,
+  Sparkles,
+  Square,
+  ThumbsDown,
+  ThumbsUp,
+} from "lucide-react";
 import { UI_TEXT } from "@/i18n/messages";
 import {
   AIResponse,
@@ -102,230 +112,216 @@ export default function AIGuidePage() {
     await handleAskAI("voice", question || "Savitsky Museum founded 1966");
   }
 
+  const quickPrompts = [
+    "Savitskiy muzeyi qachon ochilgan?",
+    "Orol dengizi nega qurigan?",
+    "Ayoz-qal’a qayerda?",
+  ];
+
   return (
-    <SectionTemplate
-      badge={t.navAI}
-      title={t.aiTitle}
-      subtitle={t.aiSub}
-      actions={
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E6F3F5] px-4 py-2 text-xs font-bold text-[#0F5C6E]">
-          <Sparkles className="h-3.5 w-3.5" />
-          Grounded RAG · Zero Hallucination
-        </span>
-      }
-    >
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-        <div className="lg:col-span-5">
-          <div className="rounded-3xl border border-[#E7DFD3] bg-white p-6 shadow-sm">
-
-              {!isOnline && (
-                <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-                  {t.aiOfflineNotice}
-                </div>
-              )}
-
-              {!aiEnabled && (
-                <div className="mt-4 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
-                  AI Kill Switch active (AD-04). Audio Guide & Guides remain online.
-                </div>
-              )}
-
-              <div className="mt-5 space-y-3">
-                <textarea
-                  rows={4}
-                  value={question}
-                  onChange={(e) => setQuestion(e.target.value)}
-                  placeholder={t.aiPlaceholder}
-                  className="w-full rounded-2xl border border-[#E7DFD3] bg-[#FAF7F2] p-3.5 text-sm text-zinc-900 placeholder-zinc-400 focus:border-[#0F5C6E] focus:bg-white focus:outline-none"
-                />
-
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={aiLoading || !aiEnabled}
-                    onClick={() => void handleAskAI("text")}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#0F5C6E] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[#0B4756] disabled:opacity-50 cursor-pointer"
-                  >
-                    <Send className="h-3.5 w-3.5" />
-                    {t.aiAsk}
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={aiLoading || !aiEnabled || lang === "kaa"}
-                    onClick={() => void handleVoiceToggle()}
-                    title={
-                      lang === "kaa"
-                        ? "Voice disabled for Karakalpak (KAA) until spike >= 4.0 (R1)"
-                        : "Push-to-talk voice query"
-                    }
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2.5 text-xs font-bold disabled:opacity-40 cursor-pointer ${
-                      isRecording
-                        ? "border-rose-400 bg-rose-50 text-rose-700 animate-pulse"
-                        : "border-[#E7DFD3] bg-white text-zinc-700 hover:border-[#0F5C6E]"
-                    }`}
-                  >
-                    {isRecording ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
-                    {isRecording ? "Stop" : t.aiVoiceBtn}
-                  </button>
-
-                  <input
-                    ref={photoInputRef}
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    onChange={(e) => void handlePhotoUpload(e)}
-                    className="hidden"
-                  />
-                  <button
-                    type="button"
-                    disabled={aiLoading || !aiEnabled}
-                    onClick={() => photoInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#C2783B]/40 bg-[#C2783B]/10 px-4 py-2.5 text-xs font-bold text-[#9A5B25] hover:bg-[#C2783B]/20 disabled:opacity-40 cursor-pointer"
-                  >
-                    <Camera className="h-3.5 w-3.5" />
-                    {t.aiPhotoBtn}
-                  </button>
-                </div>
-              </div>
-
-              <div className="mt-5 border-t border-[#E7DFD3] pt-4">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
-                  Quick Prompts
-                </div>
-                <div className="mt-2.5 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void handleAskAI("text", "Savitsky Museum 1966 Igor Savitsky Nukus")
-                    }
-                    className="rounded-full border border-[#E7DFD3] bg-[#FAF7F2] px-3 py-1.5 text-xs font-medium text-zinc-700 hover:border-[#0F5C6E] hover:text-[#0F5C6E] cursor-pointer"
-                  >
-                    Savitsky Museum (1966)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void handleAskAI("text", "Why did the Aral Sea shrink near Moynaq?")
-                    }
-                    className="rounded-full border border-[#E7DFD3] bg-[#FAF7F2] px-3 py-1.5 text-xs font-medium text-zinc-700 hover:border-[#0F5C6E] hover:text-[#0F5C6E] cursor-pointer"
-                  >
-                    Aral Sea & Moynaq
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleAskAI("text", "What is the capital of Australia?")}
-                    className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-900 hover:bg-amber-100 cursor-pointer"
-                  >
-                    Out-of-base refusal test
-                  </button>
-                </div>
-              </div>
-            </div>
+    <SectionTemplate title={t.navAI} centered>
+      <div className="mx-auto max-w-2xl py-6">
+        {/* Centered Emblem + Heading (04-AI-Gid.png) */}
+        <div className="text-center">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#102320] text-[#F16A28] shadow-md ring-8 ring-[#FFF2EA]">
+            <Sparkles className="h-6 w-6" />
           </div>
+          <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-[#102320] sm:text-4xl">
+            {t.navAI}
+          </h1>
+          <p className="mt-2 text-sm text-zinc-500">{t.aiSub}</p>
+        </div>
 
-          <div className="space-y-4 lg:col-span-7">
-            {aiHistory.length === 0 ? (
-              <div className="flex min-h-80 flex-col items-center justify-center rounded-3xl border border-dashed border-[#D7CBB8] bg-white/60 p-10 text-center">
-                <Sparkles className="h-8 w-8 text-[#0F5C6E]/60" />
-                <h2 className="mt-3 text-base font-bold text-zinc-800">{t.aiTitle}</h2>
-                <p className="mt-1 max-w-md text-xs leading-relaxed text-zinc-500">{t.aiSub}</p>
-              </div>
-            ) : (
-              aiHistory.map((item, idx) => (
-                <div
-                  key={idx}
-                  className="space-y-3 rounded-3xl border border-[#E7DFD3] bg-white p-6 shadow-2xs"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="font-bold text-[#0F5C6E]">Q: {item.q}</span>
-                    <span className="rounded-full border border-[#E7DFD3] bg-[#FAF7F2] px-2.5 py-0.5 text-[11px] font-medium text-zinc-600">
-                      {t.aiBadge}
-                    </span>
-                  </div>
+        {!isOnline && (
+          <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-center text-xs text-amber-900">
+            {t.aiOfflineNotice}
+          </div>
+        )}
 
-                  <p className="text-sm leading-relaxed text-zinc-800">{item.res.answer}</p>
+        {!aiEnabled && (
+          <div className="mt-5 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-center text-xs text-rose-800">
+            AI Kill Switch active (AD-04). Audio Guide & Guides remain online.
+          </div>
+        )}
 
-                  {item.res.exif_stripped && (
-                    <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
-                      Privacy (NF-09): EXIF & GPS stripped · Photo auto-deletes in 24h
-                    </div>
-                  )}
+        {/* White Elevated Composer Card */}
+        <div className="mt-7 rounded-3xl border border-[#EAE4DA] bg-white p-5 shadow-md">
+          <textarea
+            rows={3}
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            placeholder={t.aiPlaceholder}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                void handleAskAI("text");
+              }
+            }}
+            className="w-full resize-none bg-transparent text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none"
+          />
 
-                  {item.res.citations.length > 0 ? (
-                    <div className="rounded-2xl bg-[#E6F3F5]/60 p-3.5 text-xs">
-                      <div className="font-bold text-[#0F5C6E]">
-                        Verified Museum Citation (Groundedness ≥ 95%)
-                      </div>
-                      {item.res.citations.map((c, i) => (
-                        <div key={i} className="mt-1 text-zinc-600">
-                          • {c.source_title} (relevance: {c.score})
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs font-medium text-amber-900">
-                      AI-06 Safe Refusal: No verified fragment found in the museum knowledge base.
-                    </div>
-                  )}
+          <div className="mt-3 flex items-center justify-between pt-2">
+            <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-zinc-700">
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={(e) => void handlePhotoUpload(e)}
+                className="hidden"
+              />
+              <button
+                type="button"
+                disabled={aiLoading || !aiEnabled}
+                onClick={() => photoInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 transition hover:text-[#F16A28] disabled:opacity-40 cursor-pointer"
+              >
+                <Camera className="h-4 w-4" />
+                <span>{t.aiPhotoBtn}</span>
+              </button>
 
-                  <div className="flex items-center justify-between border-t border-[#E7DFD3] pt-3 text-xs">
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const copy = [...aiHistory];
-                          copy[idx].feedback = "helpful";
-                          setAiHistory(copy);
-                          void sendAIFeedback(item.res.message_id, "helpful");
-                        }}
-                        className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 cursor-pointer ${
-                          item.feedback === "helpful"
-                            ? "border-emerald-400 bg-emerald-50 text-emerald-700"
-                            : "border-[#E7DFD3] text-zinc-600"
-                        }`}
-                      >
-                        <ThumbsUp className="h-3 w-3" />
-                        {t.aiHelpful}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const copy = [...aiHistory];
-                          copy[idx].feedback = "not_helpful";
-                          setAiHistory(copy);
-                          void sendAIFeedback(item.res.message_id, "not_helpful");
-                        }}
-                        className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 cursor-pointer ${
-                          item.feedback === "not_helpful"
-                            ? "border-rose-400 bg-rose-50 text-rose-700"
-                            : "border-[#E7DFD3] text-zinc-600"
-                        }`}
-                      >
-                        <ThumbsDown className="h-3 w-3" />
-                        {t.aiNotHelpful}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const copy = [...aiHistory];
-                          copy[idx].feedback = "reported";
-                          setAiHistory(copy);
-                          void sendAIFeedback(item.res.message_id, "error");
-                        }}
-                        className="inline-flex items-center gap-1 rounded-full border border-[#E7DFD3] px-3 py-1 text-zinc-500 cursor-pointer"
-                      >
-                        <Flag className="h-3 w-3" />
-                        {t.aiReportError}
-                      </button>
-                    </div>
-                    <span className="text-zinc-400">Left today: {item.res.remaining_today}</span>
-                  </div>
-                </div>
-              ))
-            )}
+              <button
+                type="button"
+                disabled={aiLoading || !aiEnabled || lang === "kaa"}
+                onClick={() => void handleVoiceToggle()}
+                title={
+                  lang === "kaa"
+                    ? "Voice disabled for Karakalpak (KAA) until spike >= 4.0 (R1)"
+                    : "Push-to-talk voice query"
+                }
+                className={`inline-flex items-center gap-1.5 transition disabled:opacity-40 cursor-pointer ${
+                  isRecording ? "text-rose-600 animate-pulse" : "hover:text-[#F16A28]"
+                }`}
+              >
+                {isRecording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                <span>{isRecording ? "Stop" : t.aiVoiceBtn}</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              disabled={aiLoading || !aiEnabled || !question.trim()}
+              onClick={() => void handleAskAI("text")}
+              aria-label={t.aiAsk}
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F16A28] text-white shadow-sm transition hover:bg-[#D9591C] disabled:bg-[#F16A28]/45 cursor-pointer"
+            >
+              <Send className="h-4 w-4" />
+            </button>
           </div>
         </div>
+
+        {/* Clean Suggestion Pills */}
+        <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+          {quickPrompts.map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              onClick={() => void handleAskAI("text", prompt)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#EAE4DA] bg-white px-4 py-2 text-xs font-medium text-zinc-700 shadow-2xs transition hover:border-[#F16A28] hover:text-[#F16A28] cursor-pointer"
+            >
+              <span>{prompt}</span>
+              <ArrowUpRight className="h-3.5 w-3.5 text-zinc-400" />
+            </button>
+          ))}
+        </div>
+
+        {/* Grounded AI Response Stream */}
+        {aiHistory.length > 0 && (
+          <div className="mt-8 space-y-4">
+            {aiHistory.map((item, idx) => (
+              <div
+                key={idx}
+                className="space-y-3 rounded-3xl border border-[#EAE4DA] bg-white p-6 shadow-xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-[#102320]">{item.q}</span>
+                  <span className="rounded-full bg-[#FFF2EA] px-2.5 py-0.5 text-[11px] font-semibold text-[#F16A28]">
+                    {t.aiBadge}
+                  </span>
+                </div>
+
+                <p className="text-sm leading-relaxed text-zinc-700">{item.res.answer}</p>
+
+                {item.res.exif_stripped && (
+                  <div className="rounded-xl bg-[#FFF2EA] px-3 py-2 text-[11px] text-[#102320]">
+                    Privacy (NF-09): EXIF & GPS stripped · Auto-deletes in 24h
+                  </div>
+                )}
+
+                {item.res.citations.length > 0 ? (
+                  <div className="rounded-2xl bg-[#F9F7F3] p-3.5 text-xs">
+                    <div className="font-bold text-[#102320]">
+                      Verified Museum Citation (Groundedness ≥ 95%)
+                    </div>
+                    {item.res.citations.map((c, i) => (
+                      <div key={i} className="mt-1 text-zinc-600">
+                        • {c.source_title} (score: {c.score})
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs font-medium text-amber-900">
+                    AI-06 Safe Refusal: No verified fragment found in knowledge base.
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between border-t border-[#F0ECE4] pt-3 text-xs">
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const copy = [...aiHistory];
+                        copy[idx].feedback = "helpful";
+                        setAiHistory(copy);
+                        void sendAIFeedback(item.res.message_id, "helpful");
+                      }}
+                      className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 cursor-pointer ${
+                        item.feedback === "helpful"
+                          ? "border-emerald-400 bg-emerald-50 text-emerald-700"
+                          : "border-[#EAE4DA] text-zinc-600"
+                      }`}
+                    >
+                      <ThumbsUp className="h-3 w-3" />
+                      {t.aiHelpful}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const copy = [...aiHistory];
+                        copy[idx].feedback = "not_helpful";
+                        setAiHistory(copy);
+                        void sendAIFeedback(item.res.message_id, "not_helpful");
+                      }}
+                      className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 cursor-pointer ${
+                        item.feedback === "not_helpful"
+                          ? "border-rose-400 bg-rose-50 text-rose-700"
+                          : "border-[#EAE4DA] text-zinc-600"
+                      }`}
+                    >
+                      <ThumbsDown className="h-3 w-3" />
+                      {t.aiNotHelpful}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const copy = [...aiHistory];
+                        copy[idx].feedback = "reported";
+                        setAiHistory(copy);
+                        void sendAIFeedback(item.res.message_id, "error");
+                      }}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#EAE4DA] px-3 py-1 text-zinc-500 cursor-pointer"
+                    >
+                      <Flag className="h-3 w-3" />
+                      {t.aiReportError}
+                    </button>
+                  </div>
+                  <span className="text-zinc-400">Left today: {item.res.remaining_today}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </SectionTemplate>
   );
 }

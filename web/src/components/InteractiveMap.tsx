@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Compass, MapPin, Navigation } from "lucide-react";
-import { Lang, UI_TEXT } from "@/i18n/messages";
+import { Minus, Navigation, Plus } from "lucide-react";
+import { Lang } from "@/i18n/messages";
 import { PlaceItem } from "@/lib/api";
 
 interface Props {
@@ -31,8 +31,8 @@ export default function InteractiveMap({
   onSelect,
   onSimulateGeofence,
 }: Props) {
-  const t = UI_TEXT[lang];
   const [gpsActive, setGpsActive] = useState(false);
+  const [zoom, setZoom] = useState(1);
   const [nearestInfo, setNearestInfo] = useState<string | null>(null);
 
   useEffect(() => {
@@ -62,129 +62,92 @@ export default function InteractiveMap({
     return () => navigator.geolocation.clearWatch(watchId);
   }, [gpsActive, places, lang, onSimulateGeofence]);
 
-  // Cleanly project Uzbekistan & Karakalpakstan coordinates without crowding
   const toXY = (lat: number, lng: number) => {
     const x = ((lng - 58.6) / 9.2) * 500 + 50;
     const y = ((44.2 - lat) / 5.0) * 230 + 35;
     return { x: Math.max(45, Math.min(555, x)), y: Math.max(35, Math.min(265, y)) };
   };
 
-  const selectedPlace = places.find((p) => p.slug === selectedSlug) || places[0];
-
   return (
-    <div className="rounded-3xl border border-[#E7DFD3] bg-white p-5 shadow-sm">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs font-bold text-zinc-800">
-          <Compass className="h-4 w-4 text-[#0F5C6E]" />
-          <span>Offline Vector Map · Karakalpakstan & Silk Road</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setGpsActive((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition cursor-pointer ${
-              gpsActive
-                ? "border-emerald-600/30 bg-emerald-50 text-emerald-800"
-                : "border-[#E7DFD3] bg-[#FAF7F2] text-zinc-700 hover:border-[#0F5C6E]"
-            }`}
-          >
-            <Navigation className="h-3.5 w-3.5" />
-            {gpsActive ? "Live GPS: ON" : "Live GPS"}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (selectedPlace) onSimulateGeofence(selectedPlace);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#C2783B]/35 bg-[#C2783B]/10 px-3 py-1 text-xs font-semibold text-[#9A5B25] transition hover:bg-[#C2783B]/20 cursor-pointer"
-          >
-            <MapPin className="h-3.5 w-3.5" />
-            Geofence Test
-          </button>
-        </div>
+    <div className="relative overflow-hidden rounded-3xl border border-[#EAE4DA] bg-[#ECECE2] shadow-sm">
+      {/* Top-Left Zoom Controls */}
+      <div className="absolute top-3 left-3 z-10 flex flex-col overflow-hidden rounded-xl border border-[#EAE4DA] bg-white shadow-xs">
+        <button
+          type="button"
+          onClick={() => setZoom((z) => Math.min(1.5, Number((z + 0.15).toFixed(2))))}
+          className="p-2 text-zinc-700 hover:bg-[#F9F7F3] cursor-pointer"
+          aria-label="Zoom in"
+        >
+          <Plus className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setZoom((z) => Math.max(0.85, Number((z - 0.15).toFixed(2))))}
+          className="border-t border-[#EAE4DA] p-2 text-zinc-700 hover:bg-[#F9F7F3] cursor-pointer"
+          aria-label="Zoom out"
+        >
+          <Minus className="h-3.5 w-3.5" />
+        </button>
       </div>
 
-      {nearestInfo && (
-        <div className="mb-2 rounded-xl bg-[#E6F3F5] px-3 py-1.5 text-xs font-medium text-[#0F5C6E]">
-          {nearestInfo}
-        </div>
-      )}
+      {/* Top-Right Live GPS Pill */}
+      <button
+        type="button"
+        onClick={() => {
+          setGpsActive((v) => !v);
+          const cur = places.find((p) => p.slug === selectedSlug) || places[0];
+          if (!gpsActive && cur) onSimulateGeofence(cur);
+        }}
+        className={`absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold shadow-xs transition cursor-pointer ${
+          gpsActive
+            ? "border-[#F16A28] bg-[#FFF2EA] text-[#F16A28]"
+            : "border-[#EAE4DA] bg-white text-zinc-800 hover:border-[#102320]"
+        }`}
+      >
+        <Navigation className="h-3.5 w-3.5" />
+        <span>Live GPS</span>
+      </button>
 
-      {/* Clean Parchment Cartographic SVG (zero overlapping text labels) */}
-      <div className="relative overflow-hidden rounded-2xl border border-[#E7DFD3] bg-[#F5EFE6]">
-        <svg viewBox="0 0 600 300" className="h-60 w-full">
-          <defs>
-            <pattern id="silkGrid" width="36" height="36" patternUnits="userSpaceOnUse">
-              <path
-                d="M 36 0 L 0 0 0 36"
-                fill="none"
-                stroke="rgba(15, 92, 110, 0.07)"
-                strokeWidth="1"
-              />
-            </pattern>
-          </defs>
-          <rect width="600" height="300" fill="url(#silkGrid)" />
-
-          {/* Aral Sea contour */}
-          <ellipse
-            cx="95"
-            cy="55"
-            rx="56"
-            ry="24"
-            fill="rgba(15, 92, 110, 0.14)"
-            stroke="rgba(15, 92, 110, 0.35)"
-            strokeDasharray="4 4"
-          />
-          <text
-            x="95"
-            y="59"
-            textAnchor="middle"
-            fill="#0F5C6E"
-            fontSize="9"
-            fontWeight="700"
-            letterSpacing="1"
-          >
-            ARAL SEA
-          </text>
-
-          {/* Amu Darya & Silk Road Trade Line */}
+      {/* Natural Earth Style Topographic Vector Map */}
+      <div className="h-64 w-full overflow-hidden">
+        <svg
+          viewBox="0 0 600 300"
+          className="h-full w-full transition-transform duration-300"
+          style={{ transform: `scale(${zoom})` }}
+        >
+          <rect width="600" height="300" fill="#ECEBE2" />
+          {/* Soft Desert Plateau & Delta Shapes */}
+          <path d="M 0 180 Q 150 150 320 210 T 600 190 L 600 300 L 0 300 Z" fill="#E3E6D8" />
+          {/* Aral Sea Water Contour */}
+          <ellipse cx="95" cy="50" rx="58" ry="25" fill="#BBD8E6" />
+          {/* Amu Darya River */}
           <path
-            d="M 95 82 Q 160 140 230 170 T 505 245"
+            d="M 105 74 Q 175 135 235 172 T 505 250"
             fill="none"
-            stroke="rgba(15, 92, 110, 0.28)"
-            strokeWidth="3"
+            stroke="#8CBCD3"
+            strokeWidth="3.5"
             strokeLinecap="round"
           />
+          {/* Subtle Regional Borders */}
           <path
-            d="M 95 82 Q 160 140 230 170 T 505 245"
+            d="M 180 0 L 210 120 L 340 165 L 440 280"
             fill="none"
-            stroke="rgba(194, 120, 59, 0.45)"
-            strokeWidth="1.5"
-            strokeDasharray="5 5"
+            stroke="#C8C4B4"
+            strokeWidth="1.2"
+            strokeDasharray="4 4"
           />
 
-          {/* Clean Numbered Pins */}
+          {/* Numbered Pins: #F16A28 for active, #102320 for inactive */}
           {places.map((p, idx) => {
             const { x, y } = toXY(p.lat, p.lng);
             const active = p.slug === selectedSlug;
             return (
               <g key={p.slug} onClick={() => onSelect(p.slug)} className="cursor-pointer">
-                {active && (
-                  <circle
-                    cx={x}
-                    cy={y}
-                    r={22}
-                    fill="rgba(15, 92, 110, 0.14)"
-                    stroke="#0F5C6E"
-                    strokeWidth="1.5"
-                    strokeDasharray="3 3"
-                  />
-                )}
                 <circle
                   cx={x}
                   cy={y}
-                  r={active ? 12 : 9}
-                  fill={active ? "#0F5C6E" : "#C2783B"}
+                  r={active ? 13 : 10}
+                  fill={active ? "#F16A28" : "#102320"}
                   stroke="#FFFFFF"
                   strokeWidth="2.5"
                 />
@@ -193,7 +156,7 @@ export default function InteractiveMap({
                   y={y + 3.5}
                   textAnchor="middle"
                   fill="#FFFFFF"
-                  fontSize={active ? "10" : "9"}
+                  fontSize="10"
                   fontWeight="700"
                 >
                   {idx + 1}
@@ -202,20 +165,12 @@ export default function InteractiveMap({
             );
           })}
         </svg>
+      </div>
 
-        {/* Floating Clean Active Pin Info Bar */}
-        {selectedPlace && (
-          <div className="flex items-center justify-between border-t border-[#E7DFD3] bg-white/90 px-4 py-2.5 text-xs backdrop-blur">
-            <div className="truncate font-semibold text-zinc-900">
-              <span className="mr-2 inline-block h-2 w-2 rounded-full bg-[#0F5C6E]" />
-              {selectedPlace.titles[lang]}
-            </div>
-            <span className="shrink-0 font-mono text-[11px] text-zinc-500">
-              {selectedPlace.lat.toFixed(2)}°N, {selectedPlace.lng.toFixed(2)}°E ·{" "}
-              {selectedPlace.geofence_radius_m}m
-            </span>
-          </div>
-        )}
+      {/* Bottom Attribution / GPS Status */}
+      <div className="flex items-center justify-between bg-white/85 px-4 py-1.5 text-[10px] text-zinc-500 backdrop-blur">
+        <span>{nearestInfo || "Offline Vector Map · Karakalpakstan & Uzbekistan"}</span>
+        <span>PMTiles · Natural Earth</span>
       </div>
     </div>
   );

@@ -9,13 +9,12 @@ interface HomeTemplateProps {
 }
 
 /**
- * Dedicated Landing Page Template (Bosh bet shabloni) for GIT AI.
- * Provides full-bleed editorial canvas, sticky glassmorphic navbar, and brand footer.
+ * Dedicated Homepage Template (Bosh bet shabloni) for GIT AI.
  */
 export default function HomeTemplate({ children }: HomeTemplateProps) {
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF7F2] text-zinc-900">
-      <SiteHeader />
+    <div className="min-h-screen flex flex-col bg-[#F9F7F3] text-[#141918]">
+      <SiteHeader transparent />
       <main className="flex-1">{children}</main>
       <SiteFooter />
     </div>

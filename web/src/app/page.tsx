@@ -1,254 +1,364 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  CheckCircle2,
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
   Compass,
   Download,
-  Globe,
   Headphones,
+  Heart,
+  MapPin,
+  Play,
   QrCode,
-  Route,
   Sparkles,
-  Users,
 } from "lucide-react";
-import { UI_TEXT } from "@/i18n/messages";
+import { Lang, UI_TEXT } from "@/i18n/messages";
 import { STATIC_PLACES } from "@/lib/api";
+import { getFavorites, toggleFavorite } from "@/lib/offline";
 import { useApp } from "@/components/AppProvider";
 import HomeTemplate from "@/components/templates/HomeTemplate";
+
+const HERO_COPY: Record<Lang, { eyebrow: string; line1: string; line2: string; cta1: string; cta2: string; popular: string; viewAll: string; stepsEyebrow: string }> = {
+  uz: {
+    eyebrow: "O‘ZBEKISTON BO‘YLAB AUDIO-GID",
+    line1: "Tarixni",
+    line2: "tinglang.",
+    cta1: "Kashf etish",
+    cta2: "AI-Giddan so‘rash",
+    popular: "Mashhur obyektlar",
+    viewAll: "Barchasini ko‘rish",
+    stepsEyebrow: "SAYOHATGA 3 QADAM",
+  },
+  kaa: {
+    eyebrow: "ÓZBEKSTAN HÁM QARAQALPAQSTAN AUDIO-GIDI",
+    line1: "Tariyxtı",
+    line2: "tıńlań.",
+    cta1: "Kashf etiw",
+    cta2: "AI-Gidten soraw",
+    popular: "Belgili obyektler",
+    viewAll: "Barlıǵın kóriw",
+    stepsEyebrow: "SAYAXATQA 3 QÁDEM",
+  },
+  ru: {
+    eyebrow: "АУДИОГИД ПО УЗБЕКИСТАНУ И КАРАКАЛПАКСТАНУ",
+    line1: "Слушайте",
+    line2: "историю.",
+    cta1: "Открыть",
+    cta2: "Спросить AI-Гида",
+    popular: "Популярные объекты",
+    viewAll: "Смотреть все",
+    stepsEyebrow: "3 ШАГА К ПУТЕШЕСТВИЮ",
+  },
+  en: {
+    eyebrow: "AUDIO GUIDE ACROSS UZBEKISTAN",
+    line1: "Listen to",
+    line2: "history.",
+    cta1: "Explore",
+    cta2: "Ask AI Guide",
+    popular: "Popular Places",
+    viewAll: "View all",
+    stepsEyebrow: "3 STEPS TO EXPLORE",
+  },
+};
 
 export default function HomePage() {
   const { lang } = useApp();
   const t = UI_TEXT[lang];
-  const featured = STATIC_PLACES[0];
+  const h = HERO_COPY[lang];
 
-  const sectionCards = [
-    {
-      href: "/explore",
-      icon: Compass,
-      badge: `${STATIC_PLACES.length}+ sites`,
-      title: t.exploreTitle,
-      desc: t.exploreSubtitle,
-    },
-    {
-      href: "/routes",
-      icon: Route,
-      badge: "≤ 150 MB Offline",
-      title: t.routesTitle,
-      desc: t.routesSubtitle,
-    },
-    {
-      href: "/ai",
-      icon: Sparkles,
-      badge: "95%+ Grounded",
-      title: t.aiTitle,
-      desc: t.aiSub,
-    },
-    {
-      href: "/guides",
-      icon: Users,
-      badge: "4×4 Verified",
-      title: t.guidesTitle,
-      desc: t.guidesSub,
-    },
+  const heroSlides = [
+    STATIC_PLACES[4], // Ayaz-Kala
+    STATIC_PLACES[0], // Savitsky Museum
+    STATIC_PLACES[2], // Moynaq Ship Graveyard
+    STATIC_PLACES[7], // Registan Samarkand
   ];
+  const [slideIdx, setSlideIdx] = useState(0);
+  const [favorites, setFavorites] = useState<string[]>([]);
+
+  useEffect(() => {
+    setFavorites(getFavorites());
+  }, []);
+
+  const currentHero = heroSlides[slideIdx];
+  const featuredCards = [
+    STATIC_PLACES[2], // Moynaq Ship Graveyard
+    STATIC_PLACES[7], // Registan Samarkand
+    STATIC_PLACES[0], // Savitsky Museum
+    STATIC_PLACES[1], // Mizdakhan
+  ];
+
+  const fmtMin = (sec: number) => {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m < 10 ? "0" : ""}${m}:${s < 10 ? "0" : ""}${s}`;
+  };
 
   return (
     <HomeTemplate>
-      {/* ==================== HERO SECTION ==================== */}
-      <section className="relative overflow-hidden border-b border-[#E7DFD3] bg-gradient-to-b from-[#F5EFE6] to-[#FAF7F2]">
-        <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:py-20">
-          <div className="space-y-6 lg:col-span-7">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#0F5C6E]/20 bg-white/85 px-4 py-1.5 text-xs font-semibold text-[#0F5C6E] shadow-2xs">
-              <Globe className="h-3.5 w-3.5" />
-              {t.heroBadge}
+      {/* ==================== CINEMATIC FULL-BLEED HERO ==================== */}
+      <section className="relative min-h-[540px] w-full overflow-hidden bg-[#102320] sm:min-h-[600px]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={currentHero.image_url}
+          alt={currentHero.titles[lang]}
+          className="absolute inset-0 h-full w-full object-cover transition-all duration-700"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#102320]/90 via-[#102320]/55 to-[#102320]/25" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#102320]/85 via-transparent to-[#102320]/40" />
+
+        <div className="relative mx-auto flex min-h-[540px] max-w-7xl flex-col justify-between px-4 py-12 sm:min-h-[600px] sm:px-6 lg:py-16">
+          <div className="max-w-xl space-y-5 pt-4">
+            <div className="inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-white/80">
+              <span className="h-[2px] w-6 bg-[#F16A28]" />
+              <span>{h.eyebrow}</span>
             </div>
 
-            <h1 className="font-editorial text-4xl font-bold leading-[1.12] tracking-tight text-zinc-900 sm:text-5xl lg:text-6xl">
-              {t.heroTitle}
+            <h1 className="text-5xl font-extrabold leading-[1.02] tracking-tight text-white sm:text-6xl lg:text-7xl">
+              {h.line1}
+              <br />
+              <span className="font-editorial italic font-semibold text-[#F16A28]">{h.line2}</span>
             </h1>
 
-            <p className="max-w-2xl text-base leading-relaxed text-zinc-600 sm:text-lg">
+            <p className="max-w-md text-sm leading-relaxed text-white/80 sm:text-base">
               {t.heroSubtitle}
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <Link
                 href="/explore"
-                className="inline-flex items-center gap-2 rounded-full bg-[#0F5C6E] px-6 py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-[#0B4756]"
+                className="inline-flex items-center gap-2 rounded-full bg-[#F16A28] px-6 py-3 text-xs font-bold text-white shadow-lg transition hover:bg-[#D9591C]"
               >
-                <Headphones className="h-4 w-4" />
-                {t.heroCtaPrimary}
+                <Compass className="h-4 w-4" />
+                {h.cta1}
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
-                href={`/q/savitsky01?lang=${lang}`}
-                className="inline-flex items-center gap-2 rounded-full border border-[#E7DFD3] bg-white px-6 py-3.5 text-sm font-bold text-zinc-800 shadow-2xs transition hover:border-[#0F5C6E] hover:text-[#0F5C6E]"
+                href="/ai"
+                className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-[#102320]/55 px-6 py-3 text-xs font-bold text-white backdrop-blur-md transition hover:bg-white/15"
               >
-                <QrCode className="h-4 w-4 text-[#C2783B]" />
-                {t.heroCtaSecondary}
+                <Sparkles className="h-4 w-4 text-[#F16A28]" />
+                {h.cta2}
               </Link>
             </div>
-
-            <div className="grid grid-cols-2 gap-3 pt-4 sm:grid-cols-4">
-              {[
-                { val: `${STATIC_PLACES.length}+`, label: t.statPlaces },
-                { val: "4", label: t.statLangs },
-                { val: "≤150 MB", label: t.statOffline },
-                { val: "≥95%", label: t.statAI },
-              ].map((stat, i) => (
-                <div
-                  key={i}
-                  className="rounded-2xl border border-[#E7DFD3] bg-white/85 px-4 py-3 shadow-2xs"
-                >
-                  <div className="font-editorial text-xl font-bold text-[#0F5C6E]">{stat.val}</div>
-                  <div className="mt-0.5 text-[11px] font-medium text-zinc-500">{stat.label}</div>
-                </div>
-              ))}
-            </div>
           </div>
 
-          <div className="lg:col-span-5">
-            <div className="relative overflow-hidden rounded-[2rem] border border-[#E7DFD3] bg-white p-3 shadow-xl">
-              <div className="relative h-80 overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-teal-900 to-amber-800 sm:h-96">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={featured.image_url}
-                  alt={featured.titles[lang]}
-                  className="h-full w-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                <div className="absolute top-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-xs font-bold text-[#0F5C6E] shadow">
-                  <QrCode className="h-3.5 w-3.5" />
-                  /q/savitsky01
-                </div>
-                <div className="absolute bottom-5 left-5 right-5 text-white">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-amber-300">
-                    {featured.region_name[lang]}
-                  </span>
-                  <h2 className="font-editorial mt-1 text-2xl font-bold leading-snug">
-                    {featured.titles[lang]}
-                  </h2>
-                  <p className="mt-1.5 line-clamp-2 text-xs text-white/80">
-                    {featured.summaries[lang]}
-                  </p>
-                  <Link
-                    href={`/q/${featured.qr_hash}?lang=${lang}`}
-                    className="mt-4 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-bold text-zinc-900 transition hover:bg-[#E6F3F5]"
-                  >
-                    <Headphones className="h-3.5 w-3.5 text-[#0F5C6E]" />
-                    {t.listenNow} · 2:45
-                  </Link>
-                </div>
+          {/* Bottom Bar: Slide Controls (left) + Floating Audio Preview Pill (right) */}
+          <div className="mt-10 flex flex-wrap items-end justify-between gap-6">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() =>
+                  setSlideIdx((i) => (i - 1 + heroSlides.length) % heroSlides.length)
+                }
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-black/25 text-white backdrop-blur transition hover:bg-white/20 cursor-pointer"
+                aria-label="Previous slide"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setSlideIdx((i) => (i + 1) % heroSlides.length)}
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-black/25 text-white backdrop-blur transition hover:bg-white/20 cursor-pointer"
+                aria-label="Next slide"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+              <div className="ml-2 flex items-center gap-2 text-xs font-mono text-white/80">
+                <span>0{slideIdx + 1}</span>
+                <span className="relative h-[2px] w-16 overflow-hidden rounded-full bg-white/25">
+                  <span
+                    className="absolute inset-y-0 left-0 bg-[#F16A28] transition-all duration-300"
+                    style={{ width: `${((slideIdx + 1) / heroSlides.length) * 100}%` }}
+                  />
+                </span>
+                <span className="text-white/50">0{heroSlides.length}</span>
               </div>
             </div>
-          </div>
-        </div>
-      </section>
 
-      {/* ==================== PLATFORM SECTIONS DIRECTORY ==================== */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
-        <div className="max-w-2xl">
-          <span className="text-xs font-bold uppercase tracking-widest text-[#C2783B]">
-            {t.aboutBadge}
-          </span>
-          <h2 className="font-editorial mt-2 text-3xl font-bold text-zinc-900 sm:text-4xl">
-            {t.aboutTitle}
-          </h2>
-          <p className="mt-3 text-base text-zinc-600">{t.aboutSubtitle}</p>
-        </div>
-
-        <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2">
-          {sectionCards.map(({ href, icon: Icon, badge, title, desc }) => (
+            {/* Floating Audio Preview Card */}
             <Link
-              key={href}
-              href={href}
-              className="group flex flex-col justify-between rounded-3xl border border-[#E7DFD3] bg-white p-7 shadow-2xs transition hover:border-[#0F5C6E]/40 hover:shadow-md"
+              href={`/q/${currentHero.qr_hash}?lang=${lang}`}
+              className="group flex items-center gap-4 rounded-2xl border border-white/15 bg-[#102320]/75 px-4 py-3 text-white shadow-2xl backdrop-blur-md transition hover:border-[#F16A28]/60"
             >
-              <div>
-                <div className="flex items-center justify-between">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E6F3F5] text-[#0F5C6E] transition group-hover:bg-[#0F5C6E] group-hover:text-white">
-                    <Icon className="h-5 w-5" />
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-[#102320] transition group-hover:bg-[#F16A28] group-hover:text-white">
+                <Play className="h-4 w-4 ml-0.5 fill-current" />
+              </span>
+              <div className="min-w-0">
+                <div className="flex items-center justify-between gap-4">
+                  <span className="inline-flex items-center gap-1 truncate text-xs font-semibold text-white">
+                    <MapPin className="h-3 w-3 text-[#F16A28]" />
+                    {currentHero.titles[lang]}
+                  </span>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-white/60" />
+                </div>
+                <div className="mt-1.5 flex items-center gap-3">
+                  {/* Stylized audio waveform bars */}
+                  <div className="flex items-center gap-[2px]" aria-hidden="true">
+                    {[6, 12, 8, 16, 10, 14, 7, 15, 11, 18, 9, 13, 7, 11, 15, 8, 12, 6].map(
+                      (bar, idx) => (
+                        <span
+                          key={idx}
+                          className="w-[2px] rounded-full bg-white/75"
+                          style={{ height: `${bar}px` }}
+                        />
+                      )
+                    )}
                   </div>
-                  <span className="rounded-full bg-[#FAF7F2] border border-[#E7DFD3] px-3 py-1 text-xs font-bold text-[#9A5B25]">
-                    {badge}
+                  <span className="font-mono text-[11px] text-white/75">
+                    {fmtMin(currentHero.audio_duration_s)}
                   </span>
                 </div>
-                <h3 className="font-editorial mt-5 text-2xl font-bold text-zinc-900">{title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-zinc-600">{desc}</p>
-              </div>
-              <div className="mt-6 inline-flex items-center gap-1.5 text-xs font-bold text-[#0F5C6E]">
-                <span>{t.heroCtaPrimary}</span>
-                <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-1" />
               </div>
             </Link>
-          ))}
+          </div>
         </div>
       </section>
 
-      {/* ==================== 3 STEPS + STARTUP MISSION ==================== */}
-      <section className="border-t border-[#E7DFD3] bg-[#F5EFE6]/60 py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-            {[
-              {
-                num: "01",
-                icon: <QrCode className="h-5 w-5 text-[#0F5C6E]" />,
-                title: t.step1Title,
-                desc: t.step1Desc,
-              },
-              {
-                num: "02",
-                icon: <Download className="h-5 w-5 text-[#0F5C6E]" />,
-                title: t.step2Title,
-                desc: t.step2Desc,
-              },
-              {
-                num: "03",
-                icon: <Sparkles className="h-5 w-5 text-[#0F5C6E]" />,
-                title: t.step3Title,
-                desc: t.step3Desc,
-              },
-            ].map((step) => (
+      {/* ==================== POPULAR PLACES (4 PORTRAIT CARDS) ==================== */}
+      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
+        <div className="flex items-center justify-between gap-4">
+          <h2 className="text-2xl font-extrabold tracking-tight text-[#102320] sm:text-3xl">
+            {h.popular}
+          </h2>
+          <Link
+            href="/explore"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#102320] transition hover:text-[#F16A28]"
+          >
+            <span>{h.viewAll}</span>
+            <ArrowRight className="h-3.5 w-3.5 text-[#F16A28]" />
+          </Link>
+        </div>
+
+        <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {featuredCards.map((place) => {
+            const isFav = favorites.includes(place.slug);
+            return (
               <div
-                key={step.num}
-                className="rounded-3xl border border-[#E7DFD3] bg-white p-7 shadow-2xs"
+                key={place.slug}
+                className="group relative aspect-[3/4] overflow-hidden rounded-3xl bg-[#102320] shadow-sm transition hover:shadow-xl"
               >
-                <div className="flex items-center justify-between">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#E6F3F5]">
-                    {step.icon}
+                <Link href={`/q/${place.qr_hash}?lang=${lang}`} className="block h-full w-full">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={place.image_url}
+                    alt={place.titles[lang]}
+                    className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
+
+                  {/* Top-Left Duration Badge */}
+                  <div className="absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
+                    <Headphones className="h-3 w-3" />
+                    <span>{fmtMin(place.audio_duration_s)}</span>
                   </div>
-                  <span className="font-editorial text-2xl font-bold text-[#E7DFD3]">
-                    {step.num}
-                  </span>
-                </div>
-                <h3 className="mt-5 text-lg font-bold text-zinc-900">{step.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-zinc-600">{step.desc}</p>
+
+                  {/* Bottom Location & Title */}
+                  <div className="absolute bottom-4 left-4 right-4 text-white">
+                    <div className="inline-flex items-center gap-1 text-[11px] font-medium text-white/80">
+                      <MapPin className="h-3 w-3 text-[#F16A28]" />
+                      <span>{place.region_name[lang].split("·")[0].trim()}</span>
+                    </div>
+                    <h3 className="mt-1 text-base font-bold leading-snug">{place.titles[lang]}</h3>
+                  </div>
+                </Link>
+
+                {/* Top-Right Favorite Heart */}
+                <button
+                  type="button"
+                  onClick={() => setFavorites(toggleFavorite(place.slug))}
+                  aria-label="Favorite"
+                  className="absolute top-3.5 right-3.5 flex h-8 w-8 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-md transition hover:bg-white hover:text-rose-600 cursor-pointer"
+                >
+                  <Heart className={`h-3.5 w-3.5 ${isFav ? "fill-rose-500 text-rose-500" : ""}`} />
+                </button>
               </div>
-            ))}
+            );
+          })}
+        </div>
+      </section>
+
+      {/* ==================== ABOUT & 3 STEPS BAND ==================== */}
+      <section className="border-t border-[#EAE4DA] bg-[#F3EFE8] py-16">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-end">
+            <div className="lg:col-span-6">
+              <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-[#F16A28]">
+                <span className="h-[2px] w-5 bg-[#F16A28]" />
+                <span>{t.aboutBadge}</span>
+              </div>
+              <h2 className="mt-3 text-3xl font-extrabold leading-tight tracking-tight text-[#102320] sm:text-4xl">
+                {t.aboutTitle}
+              </h2>
+            </div>
+            <div className="lg:col-span-6">
+              <p className="text-sm leading-relaxed text-zinc-600 sm:text-base">{t.missionDesc}</p>
+            </div>
           </div>
 
-          <div className="mt-10 rounded-3xl border border-[#E7DFD3] bg-[#0F5C6E] p-8 text-white shadow-lg sm:p-10">
-            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
-              <div className="lg:col-span-7">
-                <h3 className="font-editorial text-2xl font-bold sm:text-3xl">{t.missionTitle}</h3>
-                <p className="mt-3 text-sm leading-relaxed text-white/85 sm:text-base">
-                  {t.missionDesc}
-                </p>
-              </div>
-              <div className="space-y-3 lg:col-span-5">
-                {[t.missionPoint1, t.missionPoint2, t.missionPoint3].map((pt, i) => (
+          <div className="mt-12">
+            <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-[#102320]/70">
+              <span className="h-[2px] w-5 bg-[#F16A28]" />
+              <span>{h.stepsEyebrow}</span>
+            </div>
+
+            <div className="mt-6 grid grid-cols-1 gap-8 md:grid-cols-3">
+              {[
+                {
+                  num: "01",
+                  icon: QrCode,
+                  title: t.step1Title,
+                  desc: t.step1Desc,
+                  linkHref: "/explore",
+                  linkLabel: t.navExplore,
+                },
+                {
+                  num: "02",
+                  icon: Download,
+                  title: t.step2Title,
+                  desc: t.step2Desc,
+                  linkHref: "/guides",
+                  linkLabel: t.guidesTitle,
+                },
+                {
+                  num: "03",
+                  icon: Sparkles,
+                  title: t.step3Title,
+                  desc: t.step3Desc,
+                  linkHref: "/cms",
+                  linkLabel: t.navAdmin,
+                },
+              ].map((step) => {
+                const Icon = step.icon;
+                return (
                   <div
-                    key={i}
-                    className="flex items-start gap-3 rounded-2xl bg-white/10 p-3.5 text-xs font-medium text-white backdrop-blur"
+                    key={step.num}
+                    className="flex flex-col justify-between border-t border-[#DED7CB] pt-5"
                   >
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
-                    <span>{pt}</span>
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <Icon className="h-4 w-4 text-[#F16A28]" />
+                        <span className="font-mono text-xs font-bold text-[#F16A28]">
+                          {step.num}
+                        </span>
+                      </div>
+                      <h3 className="mt-3 text-base font-bold text-[#102320]">{step.title}</h3>
+                      <p className="mt-2 text-xs leading-relaxed text-zinc-600">{step.desc}</p>
+                    </div>
+
+                    <Link
+                      href={step.linkHref}
+                      className="mt-6 flex items-center justify-between rounded-2xl border border-[#EAE4DA] bg-white px-4 py-3 text-xs font-bold text-[#102320] shadow-2xs transition hover:border-[#F16A28]"
+                    >
+                      <span>{step.linkLabel}</span>
+                      <ArrowUpRight className="h-3.5 w-3.5 text-zinc-500" />
+                    </Link>
                   </div>
-                ))}
-              </div>
+                );
+              })}
             </div>
           </div>
         </div>

@@ -3,14 +3,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   BookOpen,
-  Clock,
-  Headphones,
+  ChevronRight,
+  MapPin,
   Pause,
   Play,
   RotateCcw,
   RotateCw,
-  ShieldCheck,
-  Volume2,
 } from "lucide-react";
 import { Lang, UI_TEXT } from "@/i18n/messages";
 import { PlaceItem } from "@/lib/api";
@@ -29,6 +27,7 @@ export default function AudioPlayer({ place, lang, autoStart = false }: Props) {
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [speed, setSpeed] = useState(1.0);
+  const [showSources, setShowSources] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const milestonesRef = useRef<Set<number>>(new Set());
@@ -81,7 +80,7 @@ export default function AudioPlayer({ place, lang, autoStart = false }: Props) {
     if (typeof navigator !== "undefined" && "mediaSession" in navigator) {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: place.titles[lang],
-        artist: t.brand,
+        artist: "GIT AI",
         album: place.region_name[lang],
       });
       navigator.mediaSession.setActionHandler("play", () => startPlayback(currentTime));
@@ -170,11 +169,11 @@ export default function AudioPlayer({ place, lang, autoStart = false }: Props) {
   const fmt = (sec: number) => {
     const m = Math.floor(sec / 60);
     const s = Math.floor(sec % 60);
-    return `${m}:${s < 10 ? "0" : ""}${s}`;
+    return `${m < 10 ? "0" : ""}${m}:${s < 10 ? "0" : ""}${s}`;
   };
 
   return (
-    <div className="overflow-hidden rounded-3xl border border-[#E7DFD3] bg-white shadow-sm">
+    <div className="overflow-hidden rounded-3xl border border-[#EAE4DA] bg-white shadow-sm">
       {place.audio_url && (
         <audio
           ref={audioRef}
@@ -192,90 +191,70 @@ export default function AudioPlayer({ place, lang, autoStart = false }: Props) {
         />
       )}
 
-      {/* Editorial Cover Banner */}
-      <div className={`relative h-56 w-full bg-gradient-to-br ${place.accent_gradient}`}>
+      {/* Editorial Cover Photo */}
+      <div className="relative h-56 w-full bg-[#102320] sm:h-64">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={place.image_url}
           alt={place.titles[lang]}
-          className="h-full w-full object-cover mix-blend-overlay opacity-85"
+          className="h-full w-full object-cover"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#102320] via-[#102320]/40 to-transparent" />
         <div className="absolute bottom-5 left-6 right-6 text-white">
-          <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-white/85">
-            <span className="rounded-full bg-white/15 px-3 py-1 backdrop-blur-md">
-              {place.region_name[lang]}
-            </span>
-            <span className="rounded-full bg-[#C2783B]/80 px-3 py-1 backdrop-blur-md">
-              {place.era}
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-black/35 px-3 py-1 backdrop-blur-md">
-              <Clock className="h-3.5 w-3.5" />
-              {place.hours}
-            </span>
+          <div className="inline-flex items-center gap-1.5 text-xs font-medium text-white/85">
+            <MapPin className="h-3.5 w-3.5 text-[#F16A28]" />
+            <span>{place.region_name[lang]}</span>
           </div>
-          <h3 className="font-editorial mt-2.5 text-2xl font-bold leading-tight sm:text-3xl">
+          <h2 className="mt-1.5 text-2xl font-bold leading-snug tracking-tight sm:text-3xl">
             {place.titles[lang]}
-          </h3>
+          </h2>
         </div>
       </div>
 
-      {/* Studio Audio Controls */}
-      <div className="border-b border-[#E7DFD3] bg-[#FAF7F2]/80 px-6 py-5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => (playing ? pausePlayback() : startPlayback())}
-              className="flex h-13 w-13 items-center justify-center rounded-full bg-[#0F5C6E] text-white shadow-md transition hover:bg-[#0B4756] active:scale-95 cursor-pointer"
-              aria-label={playing ? t.pause : t.listenNow}
-            >
-              {playing ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5 ml-0.5" />}
-            </button>
+      {/* Signature Dark Pine Audio Control Bar */}
+      <div className="bg-[#102320] px-6 pb-5 pt-4 text-white">
+        <div className="relative flex items-center justify-center gap-6">
+          <button
+            type="button"
+            onClick={() => seekBy(-15)}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-white/75 transition hover:text-white cursor-pointer"
+            aria-label="Rewind 15 seconds"
+          >
+            <RotateCcw className="h-4 w-4" />
+            <span>15</span>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => seekBy(-15)}
-              className="inline-flex items-center gap-1 rounded-full border border-[#E7DFD3] bg-white px-3.5 py-2 text-xs font-semibold text-zinc-700 transition hover:border-[#0F5C6E] hover:text-[#0F5C6E] cursor-pointer"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              15s
-            </button>
+          <button
+            type="button"
+            onClick={() => (playing ? pausePlayback() : startPlayback())}
+            className="flex h-13 w-13 items-center justify-center rounded-full bg-[#F16A28] text-white shadow-lg transition hover:bg-[#D9591C] active:scale-95 cursor-pointer"
+            aria-label={playing ? t.pause : t.listenNow}
+          >
+            {playing ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5 ml-0.5" />}
+          </button>
 
-            <button
-              type="button"
-              onClick={() => seekBy(15)}
-              className="inline-flex items-center gap-1 rounded-full border border-[#E7DFD3] bg-white px-3.5 py-2 text-xs font-semibold text-zinc-700 transition hover:border-[#0F5C6E] hover:text-[#0F5C6E] cursor-pointer"
-            >
-              15s
-              <RotateCw className="h-3.5 w-3.5" />
-            </button>
+          <button
+            type="button"
+            onClick={() => seekBy(15)}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-white/75 transition hover:text-white cursor-pointer"
+            aria-label="Forward 15 seconds"
+          >
+            <span>15</span>
+            <RotateCw className="h-4 w-4" />
+          </button>
 
-            <button
-              type="button"
-              onClick={cycleSpeed}
-              className="rounded-full border border-[#0F5C6E]/25 bg-[#E6F3F5] px-3.5 py-2 text-xs font-bold text-[#0F5C6E] transition hover:bg-[#0F5C6E] hover:text-white cursor-pointer"
-            >
-              {speed}×
-            </button>
-          </div>
-
-          <div className="flex items-center gap-3 text-xs text-zinc-600">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 font-medium border border-[#E7DFD3]">
-              {playing ? (
-                <Volume2 className="h-3.5 w-3.5 text-[#0F5C6E] animate-pulse" />
-              ) : (
-                <Headphones className="h-3.5 w-3.5 text-[#0F5C6E]" />
-              )}
-              {lang === "kaa" ? "Native Narrator · −16 LUFS" : "Studio Opus · −16 LUFS"}
-            </span>
-            <span className="font-mono font-semibold text-zinc-800">
-              {fmt(currentTime)} / {fmt(duration)}
-            </span>
-          </div>
+          <button
+            type="button"
+            onClick={cycleSpeed}
+            className="absolute right-0 flex h-8 w-8 items-center justify-center rounded-full border border-white/25 text-[11px] font-bold text-white/90 transition hover:border-white hover:text-white cursor-pointer"
+          >
+            {speed}×
+          </button>
         </div>
 
-        <div className="mt-4">
+        {/* Scrubber */}
+        <div className="mt-4 flex items-center gap-3 text-[11px] font-mono text-white/70">
+          <span>{fmt(currentTime)}</span>
           <input
             type="range"
             min={0}
@@ -291,20 +270,18 @@ export default function AudioPlayer({ place, lang, autoStart = false }: Props) {
                 speakText(val, speed);
               }
             }}
-            className="h-1.5 w-full cursor-pointer rounded-lg"
+            className="h-1 flex-1 cursor-pointer rounded-lg bg-white/20"
             aria-label="Audio progress"
           />
+          <span>{fmt(duration)}</span>
         </div>
       </div>
 
-      {/* Synchronized Transcript Reader */}
+      {/* Synchronized Transcript Panel */}
       <div className="p-6">
-        <div className="mb-4 flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-zinc-500">
-          <span className="inline-flex items-center gap-1.5">
-            <BookOpen className="h-3.5 w-3.5 text-[#0F5C6E]" />
-            {t.transcript}
-          </span>
-          <span>Media Session · WCAG AA</span>
+        <div className="mb-4 flex items-center gap-2 text-xs font-bold text-zinc-900">
+          <BookOpen className="h-4 w-4 text-zinc-700" />
+          <span>{t.transcript}</span>
         </div>
 
         <div className="space-y-3">
@@ -322,10 +299,10 @@ export default function AudioPlayer({ place, lang, autoStart = false }: Props) {
                     speakText(targetSec, speed);
                   }
                 }}
-                className={`cursor-pointer rounded-2xl px-4 py-3.5 text-[15px] leading-relaxed transition ${
+                className={`cursor-pointer rounded-2xl px-4 py-3.5 text-sm leading-relaxed transition ${
                   isActive
-                    ? "border-l-4 border-[#0F5C6E] bg-[#E6F3F5]/65 text-zinc-900 font-medium"
-                    : "bg-[#FAF7F2]/60 text-zinc-600 hover:bg-[#FAF7F2] hover:text-zinc-900"
+                    ? "bg-[#FFF2EA] text-zinc-900 font-medium"
+                    : "text-zinc-600 hover:bg-[#F9F7F3] hover:text-zinc-900"
                 }`}
               >
                 {p}
@@ -334,15 +311,27 @@ export default function AudioPlayer({ place, lang, autoStart = false }: Props) {
           })}
         </div>
 
-        {/* Verified Source & License Footer */}
-        <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-[#E7DFD3] pt-4 text-xs text-zinc-500">
-          <ShieldCheck className="h-4 w-4 text-[#0F5C6E] shrink-0" />
-          <span className="font-semibold text-zinc-700">{t.sourcesAndLicense}:</span>
-          {place.source_refs.map((s, i) => (
-            <span key={i}>
-              {s.title} ({s.license})
-            </span>
-          ))}
+        {/* Collapsible Source & License Footer */}
+        <div className="mt-5 border-t border-[#EAE4DA] pt-3">
+          <button
+            type="button"
+            onClick={() => setShowSources((v) => !v)}
+            className="inline-flex items-center gap-1 text-xs font-medium text-zinc-500 hover:text-zinc-900 cursor-pointer"
+          >
+            <ChevronRight
+              className={`h-3.5 w-3.5 transition ${showSources ? "rotate-90" : ""}`}
+            />
+            <span>{t.sourcesAndLicense}</span>
+          </button>
+          {showSources && (
+            <div className="mt-2 space-y-1 pl-4 text-xs text-zinc-500">
+              {place.source_refs.map((s, i) => (
+                <div key={i}>
+                  • {s.title} ({s.license})
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>
