@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { ArrowLeft, QrCode } from "lucide-react";
 import { LANG_LABELS, Lang, UI_TEXT } from "@/i18n/messages";
 import { PlaceItem, STATIC_PLACES, fetchPlaceByQR } from "@/lib/api";
 import { enqueueAnalyticsEvent } from "@/lib/offline";
@@ -11,7 +12,7 @@ import AudioPlayer from "@/components/AudioPlayer";
 /**
  * AG-03 & US-01: Instant QR code page (/q/{hash})
  * Opens in 1 tap without app install or registration, auto-detects browser language,
- * allows 1-tap language switching (kaa, uz, ru, en), and immediately plays audio.
+ * allows 1-tap language switching (kaa, uz, ru, en), and immediately loads audio.
  */
 export default function QRPlacePage() {
   const params = useParams<{ hash: string }>();
@@ -54,27 +55,28 @@ export default function QRPlacePage() {
   const t = UI_TEXT[lang];
 
   return (
-    <div className="min-h-screen bg-slate-950 px-4 py-6 text-slate-100">
+    <div className="min-h-screen bg-[#FAF7F2] px-4 py-6 text-zinc-900">
       <div className="mx-auto max-w-3xl space-y-5">
         {/* Top bar: Back to catalog + 1-tap language switch */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href="/"
-            className="rounded-xl border border-slate-800 bg-slate-900 px-3.5 py-2 text-xs font-bold text-teal-300 hover:bg-slate-800"
+            className="inline-flex items-center gap-2 rounded-full border border-[#E7DFD3] bg-white px-4 py-2 text-xs font-bold text-zinc-800 shadow-2xs transition hover:border-[#0F5C6E] hover:text-[#0F5C6E]"
           >
-            ← {t.brand}
+            <ArrowLeft className="h-3.5 w-3.5" />
+            {t.brand}
           </Link>
 
-          <div className="flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-900 p-1">
+          <div className="flex items-center gap-1 rounded-full border border-[#E7DFD3] bg-white p-1 shadow-2xs">
             {(["kaa", "uz", "ru", "en"] as Lang[]).map((code) => (
               <button
                 key={code}
                 type="button"
                 onClick={() => setLang(code)}
-                className={`rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
+                className={`rounded-full px-3 py-1 text-xs font-bold transition cursor-pointer ${
                   lang === code
-                    ? "bg-teal-500 text-slate-950"
-                    : "text-slate-300 hover:bg-slate-800"
+                    ? "bg-[#0F5C6E] text-white"
+                    : "text-zinc-600 hover:text-zinc-900"
                 }`}
               >
                 {LANG_LABELS[code].short}
@@ -83,18 +85,13 @@ export default function QRPlacePage() {
           </div>
         </div>
 
-        {/* Place Header */}
-        <div className="rounded-2xl border border-teal-500/30 bg-slate-900/90 p-5">
-          <span className="rounded-full bg-teal-500/15 px-3 py-1 text-xs font-bold text-teal-300">
-            ⚡ {t.qrInstantBadge} · /q/{place.qr_hash}
-          </span>
-          <h1 className="mt-3 text-2xl font-black text-white">{place.titles[lang]}</h1>
-          <p className="mt-1 text-xs text-slate-400">
-            Cluster: {place.cluster_slug.toUpperCase()} · Geofence: {place.geofence_radius_m}m
-          </p>
+        {/* Instant QR Badge */}
+        <div className="inline-flex items-center gap-2 rounded-full border border-[#0F5C6E]/20 bg-[#E6F3F5] px-4 py-1.5 text-xs font-bold text-[#0F5C6E]">
+          <QrCode className="h-3.5 w-3.5" />
+          {t.qrInstantBadge} · /q/{place.qr_hash}
         </div>
 
-        {/* Audio Player with Synchronized Transcript */}
+        {/* Studio Audio Player with Editorial Cover & Synchronized Transcript */}
         <AudioPlayer place={place} lang={lang} />
       </div>
     </div>

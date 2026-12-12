@@ -2,17 +2,50 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import {
+  ArrowRight,
+  Camera,
+  CheckCircle2,
+  Compass,
+  Download,
+  Flag,
+  Globe,
+  Headphones,
+  Heart,
+  Lock,
+  MapPin,
+  Mic,
+  QrCode,
+  Route,
+  Send,
+  Settings2,
+  ShieldCheck,
+  Sparkles,
+  Square,
+  Star,
+  ThumbsDown,
+  ThumbsUp,
+  Truck,
+  UserCheck,
+  Wifi,
+  WifiOff,
+  X,
+} from "lucide-react";
 import { LANG_LABELS, Lang, UI_TEXT } from "@/i18n/messages";
 import {
   AIResponse,
   GuideItem,
   PlaceItem,
+  RouteItem,
   STATIC_GUIDES,
   STATIC_PLACES,
   STATIC_ROUTES,
   askAIGuide,
   askAIImage,
   askAIVoice,
+  fetchGuides,
+  fetchPlaces,
+  fetchRoutes,
   requestOtp,
   sendAIFeedback,
   sendGuideRequest,
@@ -31,30 +64,29 @@ import {
 import AudioPlayer from "@/components/AudioPlayer";
 import InteractiveMap from "@/components/InteractiveMap";
 
-type Tab = "explore" | "routes" | "ai" | "guides" | "admin";
-
 export default function HomePage() {
   const [lang, setLang] = useState<Lang>("uz");
-  const [tab, setTab] = useState<Tab>("explore");
   const [isOnline, setIsOnline] = useState(true);
 
-  // Catalog state
+  // Live full-stack state hydrated from /api/v1
   const [places, setPlaces] = useState<PlaceItem[]>(STATIC_PLACES);
+  const [routes, setRoutes] = useState<RouteItem[]>(STATIC_ROUTES);
+  const [guides, setGuides] = useState<GuideItem[]>(STATIC_GUIDES);
+
+  // Explore state
   const [clusterFilter, setClusterFilter] = useState<string>("all");
   const [kindFilter, setKindFilter] = useState<string>("all");
   const [selectedSlug, setSelectedSlug] = useState<string>(STATIC_PLACES[0].slug);
   const [geofenceAlert, setGeofenceAlert] = useState<PlaceItem | null>(null);
   const [autoPlayTrigger, setAutoPlayTrigger] = useState(false);
 
-  // Local favorites & history (AG-07)
+  // Favorites, history, offline bundles
   const [favorites, setFavorites] = useState<string[]>([]);
   const [history, setHistory] = useState<string[]>([]);
-
-  // Offline bundles (OF-01..04)
   const [savedBundles, setSavedBundles] = useState<Record<string, SavedBundle>>({});
   const [downloadingRoute, setDownloadingRoute] = useState<string | null>(null);
 
-  // AI state (AI-01..08)
+  // AI Guide state
   const [question, setQuestion] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
@@ -67,7 +99,19 @@ export default function HomePage() {
   const [aiEnabled, setAiEnabled] = useState(true);
   const [aiCostToday, setAiCostToday] = useState(0.18);
 
-  // Passwordless OTP Auth state (NF-08)
+  // Guides booking state
+  const [guideLangFilter, setGuideLangFilter] = useState<string>("all");
+  const [only4x4, setOnly4x4] = useState(false);
+  const [bookingGuide, setBookingGuide] = useState<GuideItem | null>(null);
+  const [bookingSuccess, setBookingSuccess] = useState<string | null>(null);
+  const [bookingDates, setBookingDates] = useState({
+    from: "2026-12-20",
+    to: "2026-12-22",
+    group: 3,
+    notes: "Moynaq & Ancient Khorezm fortresses tour",
+  });
+
+  // Auth OTP & CMS modal state
   const [authUser, setAuthUser] = useState<{ email: string; role?: string } | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [otpEmail, setOtpEmail] = useState("");
@@ -75,20 +119,7 @@ export default function HomePage() {
   const [otpStep, setOtpStep] = useState<"email" | "code">("email");
   const [otpStatus, setOtpStatus] = useState<string | null>(null);
 
-  // Guides state (GD-01..04)
-  const [guides, setGuides] = useState<GuideItem[]>(STATIC_GUIDES);
-  const [guideLangFilter, setGuideLangFilter] = useState<string>("all");
-  const [only4x4, setOnly4x4] = useState(false);
-  const [bookingGuide, setBookingGuide] = useState<GuideItem | null>(null);
-  const [bookingSuccess, setBookingSuccess] = useState<string | null>(null);
-  const [bookingDates, setBookingDates] = useState({
-    from: "2026-11-25",
-    to: "2026-11-27",
-    group: 3,
-    notes: "Moynaq & Ustyurt expedition",
-  });
-
-  // CMS state (CM-01..06, AD-01..04)
+  const [cmsOpen, setCmsOpen] = useState(false);
   const [cmsRole, setCmsRole] = useState<"content_manager" | "editor" | "admin">("editor");
   const [cmsMessage, setCmsMessage] = useState<string | null>(null);
 
@@ -99,6 +130,11 @@ export default function HomePage() {
     setHistory(getHistory());
     setSavedBundles(getSavedBundles());
     setIsOnline(typeof navigator !== "undefined" ? navigator.onLine : true);
+
+    // Load live full-stack data from /api/v1
+    fetchPlaces().then(setPlaces);
+    fetchRoutes().then(setRoutes);
+    fetchGuides().then(setGuides);
 
     const onOnline = () => {
       setIsOnline(true);
@@ -129,14 +165,6 @@ export default function HomePage() {
     setAiLoading(true);
     enqueueAnalyticsEvent("ai_query", { mode, lang, place_id: selectedPlace.id });
     const res = await askAIGuide(qText, lang, selectedPlace.id);
-    if (mode === "photo") {
-      res.exif_stripped = true;
-      res.ocr_text = qText;
-      res.expires_at = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
-    }
-    if (mode === "voice" && lang !== "kaa") {
-      res.audio_url = `https://cdn.audioguide.uz/tts/${lang}/answer.opus`;
-    }
     setAiHistory((prev) => [{ q: qText, res, mode }, ...prev]);
     setAiCostToday((c) => Number((c + 0.006).toFixed(3)));
     setQuestion("");
@@ -149,7 +177,10 @@ export default function HomePage() {
     setAiLoading(true);
     enqueueAnalyticsEvent("ai_query", { mode: "photo", lang, place_id: selectedPlace.id });
     const res = await askAIImage(file, lang, selectedPlace.id, question.trim());
-    setAiHistory((prev) => [{ q: `📷 ${file.name}${question ? ` — ${question}` : ""}`, res, mode: "photo" }, ...prev]);
+    setAiHistory((prev) => [
+      { q: `${file.name}${question ? ` — ${question}` : ""}`, res, mode: "photo" },
+      ...prev,
+    ]);
     setAiCostToday((c) => Number((c + 0.009).toFixed(3)));
     setQuestion("");
     setAiLoading(false);
@@ -183,7 +214,7 @@ export default function HomePage() {
             question.trim() || "Savitsky Museum 1966 Nukus"
           );
           setAiHistory((prev) => [
-            { q: question.trim() || "🎙 Voice question", res, mode: "voice" },
+            { q: question.trim() || "Voice question", res, mode: "voice" },
             ...prev,
           ]);
           setAiCostToday((c) => Number((c + 0.008).toFixed(3)));
@@ -195,10 +226,10 @@ export default function HomePage() {
         setIsRecording(true);
         return;
       } catch {
-        // Microphone denied/unavailable: fallback to hint text
+        // Fallback when mic permission denied
       }
     }
-    await handleAskAI("voice", question || "Savitsky Museum founded 1966 avant-garde collection");
+    await handleAskAI("voice", question || "Savitsky Museum founded 1966");
   }
 
   function handleDownloadBundle(routeSlug: string, mb: number) {
@@ -208,7 +239,7 @@ export default function HomePage() {
       const updated = saveBundleOffline({
         routeSlug,
         lang,
-        version: "v1-" + lang,
+        version: "v2-" + lang,
         totalBytes: Math.round(mb * 1024 * 1024),
         downloadedAt: new Date().toISOString(),
       });
@@ -218,9 +249,14 @@ export default function HomePage() {
     }, 650);
   }
 
-  function handleTransitionContent(placeSlug: string, nextStatus: "draft" | "in_review" | "published") {
+  function handleTransitionContent(
+    placeSlug: string,
+    nextStatus: "draft" | "in_review" | "published"
+  ) {
     if (nextStatus === "published" && cmsRole === "content_manager") {
-      setCmsMessage("❌ CM-04: Content Manager cannot publish directly. Native Speaker Editor or Admin required.");
+      setCmsMessage(
+        "CM-04: Content Manager cannot publish directly. Native Speaker Editor or Admin required."
+      );
       return;
     }
     setPlaces((prev) =>
@@ -228,167 +264,341 @@ export default function HomePage() {
         p.slug === placeSlug ? { ...p, status: nextStatus, version: p.version + 1 } : p
       )
     );
-    setCmsMessage(`✅ ${placeSlug} → ${nextStatus.toUpperCase()} (role: ${cmsRole})`);
-  }
-
-  function handleGenerateTTSDraft(placeSlug: string) {
-    if (lang === "kaa") {
-      setCmsMessage(
-        "⚠️ CM-03 / R1: Karakalpak (kaa) TTS draft is blocked by policy. Only verified human narrator recording (-16 LUFS) is allowed."
-      );
-      return;
-    }
-    setCmsMessage(
-      `🎙 CM-03: TTS draft generated for ${placeSlug} [${lang.toUpperCase()}] and normalized to -16 LUFS (Opus 64 kbps).`
-    );
+    setCmsMessage(`${placeSlug} transitioned to ${nextStatus.toUpperCase()} (${cmsRole})`);
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
-      {/* Top Header with 1-Tap 4-Language Switcher (AG-03, NF-10) */}
-      <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500 text-slate-950 font-black text-lg shadow">
-              AG
+    <div id="top" className="min-h-screen flex flex-col bg-[#FAF7F2] text-zinc-900">
+      {/* Sticky Editorial Glassmorphic Navbar */}
+      <header className="sticky top-0 z-40 border-b border-[#E7DFD3] bg-[#FAF7F2]/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+          <a href="#top" className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#0F5C6E] text-white shadow-sm">
+              <Headphones className="h-5 w-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-base font-bold text-white sm:text-lg">{t.brand}</h1>
+                <span className="font-editorial text-lg font-bold tracking-tight text-zinc-900">
+                  {t.brand}
+                </span>
                 <span
-                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                     isOnline
-                      ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
-                      : "bg-amber-500/15 text-amber-300 border border-amber-500/30"
+                      ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                      : "bg-amber-50 text-amber-800 border border-amber-200"
                   }`}
                 >
-                  {isOnline ? `● ${t.online}` : `⚡ ${t.offlineMode}`}
+                  {isOnline ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
+                  {isOnline ? t.online : t.offlineMode}
                 </span>
               </div>
-              <p className="text-xs text-slate-400 hidden sm:block">{t.subtitle}</p>
+              <p className="hidden text-[11px] text-zinc-500 md:block">{t.brandTagline}</p>
             </div>
-          </div>
+          </a>
 
-          {/* 1-Tap Language Switcher: kaa, uz, ru, en + OTP Login */}
+          {/* Main Section Nav */}
+          <nav className="hidden items-center gap-6 text-sm font-medium text-zinc-600 lg:flex">
+            <a href="#about" className="transition hover:text-[#0F5C6E]">
+              {t.navHome}
+            </a>
+            <a href="#explore" className="transition hover:text-[#0F5C6E]">
+              {t.navExplore}
+            </a>
+            <a href="#routes" className="transition hover:text-[#0F5C6E]">
+              {t.navRoutes}
+            </a>
+            <a href="#ai-guide" className="transition hover:text-[#0F5C6E]">
+              {t.navAI}
+            </a>
+            <a href="#guides" className="transition hover:text-[#0F5C6E]">
+              {t.navGuides}
+            </a>
+          </nav>
+
+          {/* Language Switcher + OTP Login + CMS */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 p-1">
+            <div className="flex items-center rounded-full border border-[#E7DFD3] bg-white p-1 shadow-2xs">
               {(["kaa", "uz", "ru", "en"] as Lang[]).map((code) => (
                 <button
                   key={code}
                   type="button"
                   onClick={() => setLang(code)}
-                  className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                  className={`rounded-full px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
                     lang === code
-                      ? "bg-teal-500 text-slate-950 shadow"
-                      : "text-slate-300 hover:bg-slate-800"
+                      ? "bg-[#0F5C6E] text-white shadow-xs"
+                      : "text-zinc-600 hover:text-zinc-900"
                   }`}
                 >
-                  {LANG_LABELS[code].short} ·{" "}
-                  <span className="font-normal">{LANG_LABELS[code].native}</span>
+                  {LANG_LABELS[code].short}
                 </button>
               ))}
             </div>
+
             <button
               type="button"
               onClick={() => setAuthModalOpen(true)}
-              className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-slate-200 hover:border-teal-400 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#E7DFD3] bg-white px-3.5 py-2 text-xs font-semibold text-zinc-800 transition hover:border-[#0F5C6E] hover:text-[#0F5C6E] cursor-pointer"
             >
-              {authUser ? `👤 ${authUser.email.split("@")[0]}` : "🔐 OTP Login"}
+              <Lock className="h-3.5 w-3.5 text-[#0F5C6E]" />
+              {authUser ? authUser.email.split("@")[0] : "OTP"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setCmsOpen(true)}
+              title={t.cmsTitle}
+              className="inline-flex items-center justify-center rounded-full border border-[#E7DFD3] bg-white p-2 text-zinc-600 transition hover:border-[#0F5C6E] hover:text-[#0F5C6E] cursor-pointer"
+            >
+              <Settings2 className="h-4 w-4" />
             </button>
           </div>
         </div>
-
-        {/* Navigation Tabs */}
-        <div className="mx-auto flex max-w-7xl gap-2 overflow-x-auto px-4 pb-2.5">
-          {(
-            [
-              ["explore", `🎧 ${t.tabExplore}`],
-              ["routes", `📦 ${t.tabRoutes}`],
-              ["ai", `🤖 ${t.tabAI}`],
-              ["guides", `🧭 ${t.tabGuides}`],
-              ["admin", `🛠 ${t.tabAdmin}`],
-            ] as Array<[Tab, string]>
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setTab(key)}
-              className={`whitespace-nowrap rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
-                tab === key
-                  ? "bg-teal-500/20 text-teal-300 border border-teal-400/40"
-                  : "bg-slate-900 text-slate-400 hover:text-slate-200 border border-slate-800"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
       </header>
 
-      {/* GPS Geofence Prompt Banner (AG-05: prompt without autoplay) */}
+      {/* GPS Geofence Non-Intrusive Prompt (AG-05) */}
       {geofenceAlert && (
-        <div className="bg-amber-500/15 border-b border-amber-400/40 px-4 py-2.5">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-medium text-amber-200">
-              📍 <strong>{geofenceAlert.titles[lang]}</strong> — {t.geofenceHint}
+        <div className="border-b border-[#C2783B]/30 bg-[#FFF7ED] px-4 py-3">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 text-xs sm:px-6">
+            <span className="inline-flex items-center gap-2 font-medium text-[#9A5B25]">
+              <MapPin className="h-4 w-4 shrink-0" />
+              <strong>{geofenceAlert.titles[lang]}</strong> — {t.geofenceHint}
             </span>
             <div className="flex items-center gap-2">
-              <button
-                type="button"
+              <a
+                href="#explore"
                 onClick={() => {
                   setSelectedSlug(geofenceAlert.slug);
                   setAutoPlayTrigger(true);
                   setGeofenceAlert(null);
                 }}
-                className="rounded-lg bg-amber-400 px-3 py-1 font-bold text-slate-950 hover:bg-amber-300 cursor-pointer"
+                className="rounded-full bg-[#0F5C6E] px-3.5 py-1.5 font-semibold text-white hover:bg-[#0B4756]"
               >
-                ▶ {t.geofenceAction}
-              </button>
+                {t.geofenceAction}
+              </a>
               <button
                 type="button"
                 onClick={() => setGeofenceAlert(null)}
-                className="rounded-lg border border-amber-400/30 px-2 py-1 text-amber-200 cursor-pointer"
+                className="rounded-full p-1 text-zinc-500 hover:text-zinc-900 cursor-pointer"
               >
-                ✕
+                <X className="h-4 w-4" />
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Main Content */}
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6">
-        {/* TAB 1: PLACES, MAP & AUDIO GUIDE (AG-01..07) */}
-        {tab === "explore" && (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            {/* Left column: Filters, Map, Object Cards */}
-            <div className="space-y-5 lg:col-span-5">
-              {/* Cluster & Type Filters (AG-01) */}
-              <div className="flex flex-wrap gap-2">
-                <select
-                  value={clusterFilter}
-                  onChange={(e) => setClusterFilter(e.target.value)}
-                  className="rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-200"
-                >
-                  <option value="all">{t.allClusters} (Nukus · Moynaq · Xorezm)</option>
-                  <option value="nukus">Nukus & Mizdakhan</option>
-                  <option value="aral">Moynaq & Aral Sea</option>
-                  <option value="khorezm-fortresses">Ancient Khorezm Fortresses</option>
-                </select>
+      {/* ==================== SECTION 1: EDITORIAL HERO (BOSH BET) ==================== */}
+      <section className="relative overflow-hidden border-b border-[#E7DFD3] bg-gradient-to-b from-[#F5EFE6] to-[#FAF7F2]">
+        <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:py-20">
+          <div className="space-y-6 lg:col-span-7">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#0F5C6E]/20 bg-white/80 px-4 py-1.5 text-xs font-semibold text-[#0F5C6E] shadow-2xs">
+              <Globe className="h-3.5 w-3.5" />
+              {t.heroBadge}
+            </div>
 
-                <select
-                  value={kindFilter}
-                  onChange={(e) => setKindFilter(e.target.value)}
-                  className="rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-200"
+            <h1 className="font-editorial text-4xl font-bold leading-[1.12] tracking-tight text-zinc-900 sm:text-5xl lg:text-6xl">
+              {t.heroTitle}
+            </h1>
+
+            <p className="max-w-2xl text-base leading-relaxed text-zinc-600 sm:text-lg">
+              {t.heroSubtitle}
+            </p>
+
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <a
+                href="#explore"
+                className="inline-flex items-center gap-2 rounded-full bg-[#0F5C6E] px-6 py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-[#0B4756]"
+              >
+                <Headphones className="h-4 w-4" />
+                {t.heroCtaPrimary}
+                <ArrowRight className="h-4 w-4" />
+              </a>
+              <Link
+                href={`/q/savitsky01?lang=${lang}`}
+                className="inline-flex items-center gap-2 rounded-full border border-[#E7DFD3] bg-white px-6 py-3.5 text-sm font-bold text-zinc-800 shadow-2xs transition hover:border-[#0F5C6E] hover:text-[#0F5C6E]"
+              >
+                <QrCode className="h-4 w-4 text-[#C2783B]" />
+                {t.heroCtaSecondary}
+              </Link>
+            </div>
+
+            {/* Key Product Metrics */}
+            <div className="grid grid-cols-2 gap-3 pt-4 sm:grid-cols-4">
+              {[
+                { val: `${places.length}+`, label: t.statPlaces },
+                { val: "4", label: t.statLangs },
+                { val: "≤150 MB", label: t.statOffline },
+                { val: "≥95%", label: t.statAI },
+              ].map((stat, i) => (
+                <div
+                  key={i}
+                  className="rounded-2xl border border-[#E7DFD3] bg-white/85 px-4 py-3 shadow-2xs"
                 >
-                  <option value="all">{t.allKinds}</option>
-                  <option value="museum">{t.kindMuseum}</option>
-                  <option value="fortress">{t.kindFortress}</option>
-                  <option value="monument">{t.kindMonument}</option>
-                </select>
+                  <div className="font-editorial text-xl font-bold text-[#0F5C6E]">{stat.val}</div>
+                  <div className="mt-0.5 text-[11px] font-medium text-zinc-500">{stat.label}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Right Editorial Showcase Card */}
+          <div className="lg:col-span-5">
+            <div className="relative overflow-hidden rounded-[2rem] border border-[#E7DFD3] bg-white p-3 shadow-xl">
+              <div className="relative h-80 overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-teal-900 to-amber-800 sm:h-96">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={STATIC_PLACES[0].image_url}
+                  alt={STATIC_PLACES[0].titles[lang]}
+                  className="h-full w-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+                <div className="absolute top-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-xs font-bold text-[#0F5C6E] shadow">
+                  <QrCode className="h-3.5 w-3.5" />
+                  /q/savitsky01
+                </div>
+                <div className="absolute bottom-5 left-5 right-5 text-white">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-amber-300">
+                    {STATIC_PLACES[0].region_name[lang]}
+                  </span>
+                  <h2 className="font-editorial mt-1 text-2xl font-bold leading-snug">
+                    {STATIC_PLACES[0].titles[lang]}
+                  </h2>
+                  <p className="mt-1.5 text-xs text-white/80 line-clamp-2">
+                    {STATIC_PLACES[0].summaries[lang]}
+                  </p>
+                  <a
+                    href="#explore"
+                    onClick={() => {
+                      setSelectedSlug(STATIC_PLACES[0].slug);
+                      setAutoPlayTrigger(true);
+                    }}
+                    className="mt-4 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-bold text-zinc-900 transition hover:bg-[#E6F3F5]"
+                  >
+                    <Headphones className="h-3.5 w-3.5 text-[#0F5C6E]" />
+                    {t.listenNow} · 2:45
+                  </a>
+                </div>
               </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
-              {/* Interactive Map (MapLibre / PMTiles Offline Canvas) */}
+      {/* ==================== SECTION 2: ABOUT & HOW IT WORKS ==================== */}
+      <section id="about" className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+        <div className="max-w-2xl">
+          <span className="text-xs font-bold uppercase tracking-widest text-[#C2783B]">
+            {t.aboutBadge}
+          </span>
+          <h2 className="font-editorial mt-2 text-3xl font-bold text-zinc-900 sm:text-4xl">
+            {t.aboutTitle}
+          </h2>
+          <p className="mt-3 text-base text-zinc-600">{t.aboutSubtitle}</p>
+        </div>
+
+        <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
+          {[
+            {
+              num: "01",
+              icon: <QrCode className="h-5 w-5 text-[#0F5C6E]" />,
+              title: t.step1Title,
+              desc: t.step1Desc,
+            },
+            {
+              num: "02",
+              icon: <Download className="h-5 w-5 text-[#0F5C6E]" />,
+              title: t.step2Title,
+              desc: t.step2Desc,
+            },
+            {
+              num: "03",
+              icon: <Sparkles className="h-5 w-5 text-[#0F5C6E]" />,
+              title: t.step3Title,
+              desc: t.step3Desc,
+            },
+          ].map((step) => (
+            <div
+              key={step.num}
+              className="rounded-3xl border border-[#E7DFD3] bg-white p-7 shadow-2xs transition hover:shadow-md"
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#E6F3F5]">
+                  {step.icon}
+                </div>
+                <span className="font-editorial text-2xl font-bold text-[#E7DFD3]">{step.num}</span>
+              </div>
+              <h3 className="mt-5 text-lg font-bold text-zinc-900">{step.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-zinc-600">{step.desc}</p>
+            </div>
+          ))}
+        </div>
+
+        {/* Mission / Startup Vision Banner */}
+        <div className="mt-10 rounded-3xl border border-[#E7DFD3] bg-[#0F5C6E] p-8 text-white shadow-lg sm:p-10">
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
+            <div className="lg:col-span-7">
+              <h3 className="font-editorial text-2xl font-bold sm:text-3xl">{t.missionTitle}</h3>
+              <p className="mt-3 text-sm leading-relaxed text-white/85 sm:text-base">
+                {t.missionDesc}
+              </p>
+            </div>
+            <div className="space-y-3 lg:col-span-5">
+              {[t.missionPoint1, t.missionPoint2, t.missionPoint3].map((pt, i) => (
+                <div
+                  key={i}
+                  className="flex items-start gap-3 rounded-2xl bg-white/10 p-3.5 text-xs font-medium text-white backdrop-blur"
+                >
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-amber-300 mt-0.5" />
+                  <span>{pt}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ==================== SECTION 3: EXPLORE, MAP & STUDIO AUDIO PLAYER ==================== */}
+      <section id="explore" className="border-t border-[#E7DFD3] bg-[#F5EFE6]/60 py-16">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 className="font-editorial text-3xl font-bold text-zinc-900 sm:text-4xl">
+                {t.exploreTitle}
+              </h2>
+              <p className="mt-2 text-sm text-zinc-600">{t.exploreSubtitle}</p>
+            </div>
+
+            {/* Clean Filters */}
+            <div className="flex flex-wrap gap-2">
+              <select
+                value={clusterFilter}
+                onChange={(e) => setClusterFilter(e.target.value)}
+                className="rounded-full border border-[#E7DFD3] bg-white px-4 py-2 text-xs font-semibold text-zinc-800 shadow-2xs"
+              >
+                <option value="all">{t.allClusters}</option>
+                <option value="nukus">Nukus & Mizdakhan</option>
+                <option value="aral">Moynaq & Aral Sea</option>
+                <option value="khorezm-fortresses">Ancient Khorezm Fortresses</option>
+                <option value="uzbekistan-silk-road">Uzbekistan Silk Road</option>
+              </select>
+
+              <select
+                value={kindFilter}
+                onChange={(e) => setKindFilter(e.target.value)}
+                className="rounded-full border border-[#E7DFD3] bg-white px-4 py-2 text-xs font-semibold text-zinc-800 shadow-2xs"
+              >
+                <option value="all">{t.allKinds}</option>
+                <option value="museum">{t.kindMuseum}</option>
+                <option value="fortress">{t.kindFortress}</option>
+                <option value="monument">{t.kindMonument}</option>
+                <option value="city">{t.kindCity}</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
+            {/* Left: Clean Map + Editorial Place Cards */}
+            <div className="space-y-5 lg:col-span-5">
               <InteractiveMap
                 places={filteredPlaces}
                 selectedSlug={selectedPlace.slug}
@@ -400,9 +610,8 @@ export default function HomePage() {
                 onSimulateGeofence={(place) => setGeofenceAlert(place)}
               />
 
-              {/* Object Catalog List */}
-              <div className="space-y-2.5">
-                {filteredPlaces.map((p) => {
+              <div className="space-y-3 max-h-[540px] overflow-y-auto pr-1">
+                {filteredPlaces.map((p, idx) => {
                   const isSel = p.slug === selectedPlace.slug;
                   const isFav = favorites.includes(p.slug);
                   return (
@@ -412,46 +621,55 @@ export default function HomePage() {
                         setSelectedSlug(p.slug);
                         setAutoPlayTrigger(false);
                       }}
-                      className={`cursor-pointer rounded-2xl border p-4 transition ${
+                      className={`group flex cursor-pointer items-center gap-4 rounded-2xl border p-3 transition ${
                         isSel
-                          ? "border-teal-400 bg-teal-500/10 shadow-lg"
-                          : "border-slate-800 bg-slate-900/70 hover:border-slate-700"
+                          ? "border-[#0F5C6E] bg-white shadow-md ring-1 ring-[#0F5C6E]/20"
+                          : "border-[#E7DFD3] bg-white/85 hover:border-[#0F5C6E]/40 hover:bg-white"
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="rounded bg-slate-800 px-2 py-0.5 text-[10px] font-bold uppercase text-teal-300">
-                              {p.cluster_slug}
-                            </span>
-                            <span className="text-[11px] text-slate-400">
-                              Geofence: {p.geofence_radius_m}m
-                            </span>
-                          </div>
-                          <h3 className="mt-1 text-sm font-bold text-white">
-                            {p.titles[lang]}
-                          </h3>
-                        </div>
+                      <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-zinc-200">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={p.image_url}
+                          alt={p.titles[lang]}
+                          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                        />
+                        <span className="absolute top-1.5 left-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#0F5C6E] text-[10px] font-bold text-white shadow">
+                          {idx + 1}
+                        </span>
+                      </div>
 
-                        <div className="flex items-center gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[11px] font-semibold text-[#C2783B]">
+                          {p.region_name[lang]}
+                        </div>
+                        <h3 className="truncate text-sm font-bold text-zinc-900">
+                          {p.titles[lang]}
+                        </h3>
+                        <p className="mt-0.5 line-clamp-1 text-xs text-zinc-500">
+                          {p.summaries[lang]}
+                        </p>
+                        <div className="mt-2 flex items-center gap-2">
+                          <Link
+                            href={`/q/${p.qr_hash}?lang=${lang}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1 rounded-full bg-[#E6F3F5] px-2.5 py-0.5 text-[11px] font-bold text-[#0F5C6E] hover:bg-[#0F5C6E] hover:text-white"
+                          >
+                            <QrCode className="h-3 w-3" />
+                            QR
+                          </Link>
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
                               setFavorites(toggleFavorite(p.slug));
                             }}
-                            className="rounded-lg border border-slate-700 px-2 py-1 text-xs hover:border-amber-400 cursor-pointer"
-                            title={t.favorite}
+                            className="inline-flex items-center gap-1 rounded-full border border-[#E7DFD3] px-2 py-0.5 text-[11px] text-zinc-600 hover:border-rose-300 hover:text-rose-600 cursor-pointer"
                           >
-                            {isFav ? "★" : "☆"}
+                            <Heart
+                              className={`h-3 w-3 ${isFav ? "fill-rose-500 text-rose-500" : ""}`}
+                            />
                           </button>
-                          <Link
-                            href={`/q/${p.qr_hash}?lang=${lang}`}
-                            onClick={(e) => e.stopPropagation()}
-                            className="rounded-lg border border-teal-500/40 bg-teal-500/10 px-2.5 py-1 text-[11px] font-bold text-teal-300 hover:bg-teal-500/20"
-                          >
-                            QR /q/{p.qr_hash}
-                          </Link>
                         </div>
                       </div>
                     </div>
@@ -460,163 +678,164 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Right column: Selected Object Audio Guide, Synchronized Transcript & Quick AI */}
-            <div className="space-y-5 lg:col-span-7">
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <span className="rounded-full bg-teal-500/15 px-3 py-1 text-xs font-bold text-teal-300 border border-teal-500/30">
-                      {t.qrInstantBadge} · /q/{selectedPlace.qr_hash}
-                    </span>
-                    <h2 className="mt-2 text-xl font-extrabold text-white sm:text-2xl">
-                      {selectedPlace.titles[lang]}
-                    </h2>
-                  </div>
-                  <Link
-                    href={`/q/${selectedPlace.qr_hash}?lang=${lang}`}
-                    className="rounded-xl bg-slate-800 px-3 py-2 text-xs font-semibold text-teal-300 hover:bg-slate-700"
-                  >
-                    🔗 QR Standalone View →
-                  </Link>
-                </div>
-
-                {/* Audio Player with Synchronized Paragraph Highlighting */}
-                <div className="mt-5">
-                  <AudioPlayer
-                    place={selectedPlace}
-                    lang={lang}
-                    autoStart={autoPlayTrigger}
-                  />
-                </div>
-
-                {/* Local Favorites & History Bar (AG-07) */}
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
-                  <div>
-                    ★ {t.favorite}:{" "}
-                    {favorites.length ? favorites.join(", ") : "—"}
-                  </div>
-                  <div>
-                    🕒 {t.history}:{" "}
-                    {history.length ? history.slice(0, 3).join(", ") : "—"}
-                  </div>
+            {/* Right: Studio Audio Player */}
+            <div className="lg:col-span-7">
+              <div className="lg:sticky lg:top-24 space-y-3">
+                <AudioPlayer place={selectedPlace} lang={lang} autoStart={autoPlayTrigger} />
+                <div className="flex flex-wrap items-center justify-between gap-2 px-2 text-xs text-zinc-500">
+                  <span>
+                    {t.favorite}: {favorites.length ? favorites.join(", ") : "—"}
+                  </span>
+                  <span>
+                    {t.history}: {history.length ? history.slice(0, 3).join(", ") : "—"}
+                  </span>
                 </div>
               </div>
             </div>
           </div>
-        )}
+        </div>
+      </section>
 
-        {/* TAB 2: ROUTES & OFFLINE BUNDLES (AG-06, OF-01..05) */}
-        {tab === "routes" && (
-          <div className="space-y-6">
-            <div className="rounded-2xl border border-teal-500/30 bg-slate-900/80 p-5">
-              <h2 className="text-lg font-bold text-white">{t.tabRoutes}</h2>
-              <p className="mt-1 text-xs text-slate-300">{t.bundleSizeLimit}</p>
-            </div>
+      {/* ==================== SECTION 4: ROUTES & OFFLINE BUNDLES ==================== */}
+      <section id="routes" className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="font-editorial text-3xl font-bold text-zinc-900 sm:text-4xl">
+              {t.routesTitle}
+            </h2>
+            <p className="mt-2 text-sm text-zinc-600">{t.routesSubtitle}</p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E7DFD3] bg-white px-4 py-2 text-xs font-medium text-zinc-600">
+            <Route className="h-4 w-4 text-[#0F5C6E]" />
+            {t.bundleSizeLimit}
+          </span>
+        </div>
 
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-              {STATIC_ROUTES.map((r) => {
-                const key = `${r.slug}:${lang}`;
-                const saved = savedBundles[key];
-                const isDownloading = downloadingRoute === r.slug;
-                return (
-                  <div
-                    key={r.slug}
-                    className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900/80 p-5"
-                  >
-                    <div>
-                      <span className="rounded bg-teal-500/15 px-2.5 py-1 text-xs font-bold text-teal-300">
-                        {r.cluster_slug.toUpperCase()}
-                      </span>
-                      <h3 className="mt-3 text-base font-bold text-white">
-                        {r.names[lang]}
-                      </h3>
-                      <div className="mt-2 flex gap-4 text-xs text-slate-400">
-                        <span>📏 {r.length_km} km</span>
-                        <span>⏱ {Math.round(r.duration_min / 60)} h</span>
-                        <span>📦 {r.bundle_mb} MB (≤150 MB)</span>
-                      </div>
+        <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
+          {routes.map((r) => {
+            const key = `${r.slug}:${lang}`;
+            const saved = savedBundles[key];
+            const isDownloading = downloadingRoute === r.slug;
+            return (
+              <div
+                key={r.slug}
+                className="flex flex-col overflow-hidden rounded-3xl border border-[#E7DFD3] bg-white shadow-2xs transition hover:shadow-md"
+              >
+                <div className="relative h-44 w-full bg-zinc-200">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={r.image_url}
+                    alt={r.names[lang]}
+                    className="h-full w-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+                  <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-xs font-semibold text-white">
+                    <span>{r.length_km} km</span>
+                    <span>{Math.round(r.duration_min / 60)} h</span>
+                    <span className="rounded-full bg-white/20 px-2.5 py-0.5 backdrop-blur">
+                      {r.bundle_mb} MB
+                    </span>
+                  </div>
+                </div>
 
-                      <div className="mt-4 space-y-1.5">
-                        {r.place_slugs.map((slug, idx) => {
-                          const pl = places.find((p) => p.slug === slug);
-                          return (
-                            <div
-                              key={slug}
-                              onClick={() => {
-                                setSelectedSlug(slug);
-                                setTab("explore");
-                              }}
-                              className="cursor-pointer rounded-lg bg-slate-800/70 px-3 py-2 text-xs text-slate-200 hover:bg-slate-800"
-                            >
-                              {idx + 1}. {pl ? pl.titles[lang] : slug}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div className="mt-5 pt-4 border-t border-slate-800">
-                      {saved ? (
-                        <div className="rounded-xl bg-emerald-500/15 border border-emerald-500/30 p-3 text-xs font-semibold text-emerald-300">
-                          ✓ {t.bundleDownloaded} ({r.bundle_mb} MB · {saved.version})
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={isDownloading}
-                          onClick={() => handleDownloadBundle(r.slug, r.bundle_mb)}
-                          className="w-full rounded-xl bg-teal-500 px-4 py-2.5 text-xs font-bold text-slate-950 hover:bg-teal-400 disabled:opacity-50 cursor-pointer"
-                        >
-                          {isDownloading
-                            ? "⏳ Downloading Opus + WebP + PMTiles..."
-                            : `⬇ ${t.downloadBundle} (${r.bundle_mb} MB)`}
-                        </button>
-                      )}
+                <div className="flex flex-1 flex-col justify-between p-6">
+                  <div>
+                    <h3 className="font-editorial text-xl font-bold text-zinc-900">
+                      {r.names[lang]}
+                    </h3>
+                    <p className="mt-2 text-xs leading-relaxed text-zinc-600">
+                      {r.descriptions[lang]}
+                    </p>
+                    <div className="mt-4 space-y-1.5">
+                      {r.place_slugs.map((slug, idx) => {
+                        const pl = places.find((p) => p.slug === slug);
+                        return (
+                          <a
+                            key={slug}
+                            href="#explore"
+                            onClick={() => setSelectedSlug(slug)}
+                            className="flex items-center gap-2 rounded-xl bg-[#FAF7F2] px-3 py-2 text-xs font-medium text-zinc-800 transition hover:bg-[#E6F3F5] hover:text-[#0F5C6E]"
+                          >
+                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#0F5C6E]/10 text-[10px] font-bold text-[#0F5C6E]">
+                              {idx + 1}
+                            </span>
+                            <span className="truncate">{pl ? pl.titles[lang] : slug}</span>
+                          </a>
+                        );
+                      })}
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
 
-        {/* TAB 3: GROUNDED AI GUIDE (AI-01..08) */}
-        {tab === "ai" && (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="space-y-4 lg:col-span-5">
-              <div className="rounded-2xl border border-teal-500/30 bg-slate-900/90 p-5">
-                <h2 className="text-lg font-bold text-white">{t.aiTitle}</h2>
-                <p className="mt-1 text-xs text-slate-300">{t.aiSub}</p>
+                  <div className="mt-5 pt-4 border-t border-[#E7DFD3]">
+                    {saved ? (
+                      <div className="flex items-center justify-center gap-2 rounded-full bg-emerald-50 border border-emerald-200 py-2.5 text-xs font-bold text-emerald-800">
+                        <CheckCircle2 className="h-4 w-4" />
+                        {t.bundleDownloaded} ({r.bundle_mb} MB)
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isDownloading}
+                        onClick={() => handleDownloadBundle(r.slug, r.bundle_mb)}
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#0F5C6E] py-2.5 text-xs font-bold text-white transition hover:bg-[#0B4756] disabled:opacity-50 cursor-pointer"
+                      >
+                        <Download className="h-4 w-4" />
+                        {isDownloading ? "Downloading..." : `${t.downloadBundle} (${r.bundle_mb} MB)`}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* ==================== SECTION 5: GROUNDED AI GUIDE ==================== */}
+      <section id="ai-guide" className="border-t border-[#E7DFD3] bg-[#F5EFE6]/60 py-16">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <div className="rounded-3xl border border-[#E7DFD3] bg-white p-6 shadow-sm">
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-[#E6F3F5] px-3 py-1 text-xs font-bold text-[#0F5C6E]">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Grounded RAG · Zero Hallucination
+                </div>
+                <h2 className="font-editorial mt-3 text-3xl font-bold text-zinc-900">
+                  {t.aiTitle}
+                </h2>
+                <p className="mt-2 text-sm text-zinc-600">{t.aiSub}</p>
 
                 {!isOnline && (
-                  <div className="mt-3 rounded-xl border border-amber-400/40 bg-amber-500/10 p-3 text-xs text-amber-200">
-                    ⚡ {t.aiOfflineNotice}
+                  <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                    {t.aiOfflineNotice}
                   </div>
                 )}
 
                 {!aiEnabled && (
-                  <div className="mt-3 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200">
-                    🛑 AI Kill Switch is active (AD-04). Audio Guide & Guides catalog continue to operate normally (NF-07).
+                  <div className="mt-4 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+                    AI Kill Switch active (AD-04). Audio Guide & Guides remain online.
                   </div>
                 )}
 
-                <div className="mt-4 space-y-3">
+                <div className="mt-5 space-y-3">
                   <textarea
                     rows={3}
                     value={question}
                     onChange={(e) => setQuestion(e.target.value)}
                     placeholder={t.aiPlaceholder}
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-sm text-white placeholder-slate-500 focus:border-teal-400 focus:outline-none"
+                    className="w-full rounded-2xl border border-[#E7DFD3] bg-[#FAF7F2] p-3.5 text-sm text-zinc-900 placeholder-zinc-400 focus:border-[#0F5C6E] focus:bg-white focus:outline-none"
                   />
 
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
                       disabled={aiLoading || !aiEnabled}
-                      onClick={() => handleAskAI("text")}
-                      className="rounded-xl bg-teal-500 px-4 py-2.5 text-xs font-bold text-slate-950 hover:bg-teal-400 disabled:opacity-50 cursor-pointer"
+                      onClick={() => void handleAskAI("text")}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#0F5C6E] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[#0B4756] disabled:opacity-50 cursor-pointer"
                     >
-                      💬 {t.aiAsk}
+                      <Send className="h-3.5 w-3.5" />
+                      {t.aiAsk}
                     </button>
 
                     <button
@@ -625,18 +844,17 @@ export default function HomePage() {
                       onClick={() => void handleVoiceToggle()}
                       title={
                         lang === "kaa"
-                          ? "Voice STT/TTS disabled for kaa until week-1 spike >= 4.0 (R1, AC-06)"
-                          : "Push-to-talk Voice STT -> RAG -> Audio"
+                          ? "Voice disabled for Karakalpak (kaa) until spike >= 4.0 (R1)"
+                          : "Push-to-talk voice query"
                       }
-                      className={`rounded-xl border px-3.5 py-2.5 text-xs font-bold disabled:opacity-40 cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2.5 text-xs font-bold disabled:opacity-40 cursor-pointer ${
                         isRecording
-                          ? "border-rose-400 bg-rose-500/20 text-rose-200 animate-pulse"
-                          : "border-teal-400/40 bg-teal-500/10 text-teal-300 hover:bg-teal-500/20"
+                          ? "border-rose-400 bg-rose-50 text-rose-700 animate-pulse"
+                          : "border-[#E7DFD3] bg-white text-zinc-700 hover:border-[#0F5C6E]"
                       }`}
                     >
-                      {isRecording
-                        ? "⏹ Stop & Send Voice"
-                        : `🎙 ${t.aiVoiceBtn}${lang === "kaa" ? " (Text only for KAA)" : ""}`}
+                      {isRecording ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+                      {isRecording ? "Stop" : t.aiVoiceBtn}
                     </button>
 
                     <input
@@ -651,103 +869,99 @@ export default function HomePage() {
                       type="button"
                       disabled={aiLoading || !aiEnabled}
                       onClick={() => photoInputRef.current?.click()}
-                      className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-3.5 py-2.5 text-xs font-bold text-amber-300 hover:bg-amber-500/20 disabled:opacity-40 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#C2783B]/40 bg-[#C2783B]/10 px-4 py-2.5 text-xs font-bold text-[#9A5B25] hover:bg-[#C2783B]/20 disabled:opacity-40 cursor-pointer"
                     >
-                      📷 {t.aiPhotoBtn}
+                      <Camera className="h-3.5 w-3.5" />
+                      {t.aiPhotoBtn}
                     </button>
                   </div>
                 </div>
 
-                {/* Preset Grounded vs Out-of-base test questions */}
-                <div className="mt-5 border-t border-slate-800 pt-4">
-                  <div className="text-[11px] font-semibold uppercase text-slate-400">
-                    Test Prompts (Grounded RAG vs Honest Refusal AI-06):
+                {/* Quick Example Chips */}
+                <div className="mt-5 border-t border-[#E7DFD3] pt-4">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                    Try Verified vs Out-of-Base Queries
                   </div>
-                  <div className="mt-2 flex flex-wrap gap-2">
+                  <div className="mt-2.5 flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={() =>
-                        handleAskAI("text", "Savitsky Museum 1966 Igor Savitsky Nukus")
+                        void handleAskAI("text", "Savitsky Museum 1966 Igor Savitsky Nukus")
                       }
-                      className="rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs text-teal-300 hover:bg-slate-700 cursor-pointer"
+                      className="rounded-full bg-[#FAF7F2] border border-[#E7DFD3] px-3 py-1.5 text-xs font-medium text-zinc-700 hover:border-[#0F5C6E] hover:text-[#0F5C6E] cursor-pointer"
                     >
-                      ✓ Savitsky Museum (1966)
+                      Savitsky Museum (1966)
                     </button>
                     <button
                       type="button"
                       onClick={() =>
-                        handleAskAI("text", "Moynaq Aral Sea Amu Darya 1960 ship graveyard")
+                        void handleAskAI("text", "Why did the Aral Sea shrink near Moynaq?")
                       }
-                      className="rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs text-teal-300 hover:bg-slate-700 cursor-pointer"
+                      className="rounded-full bg-[#FAF7F2] border border-[#E7DFD3] px-3 py-1.5 text-xs font-medium text-zinc-700 hover:border-[#0F5C6E] hover:text-[#0F5C6E] cursor-pointer"
                     >
-                      ✓ Why did the Aral Sea shrink?
+                      Aral Sea & Moynaq
                     </button>
                     <button
                       type="button"
                       onClick={() =>
-                        handleAskAI("text", "What is the capital of Australia?")
+                        void handleAskAI("text", "What is the capital of Australia?")
                       }
-                      className="rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs text-amber-300 hover:bg-slate-700 cursor-pointer"
+                      className="rounded-full bg-amber-50 border border-amber-200 px-3 py-1.5 text-xs font-medium text-amber-900 hover:bg-amber-100 cursor-pointer"
                     >
-                      ✗ Out-of-base question (Must refuse)
+                      Out-of-base refusal test
                     </button>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* AI Responses with Citations, EXIF/24h TTL notice, and Feedback (AI-01, AI-06, AI-08) */}
+            {/* Right: AI Response Stream */}
             <div className="space-y-4 lg:col-span-7">
               {aiHistory.length === 0 ? (
-                <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-8 text-center text-sm text-slate-400">
-                  {t.aiSub}
+                <div className="flex h-full min-h-64 flex-col items-center justify-center rounded-3xl border border-dashed border-[#D7CBB8] bg-white/60 p-10 text-center">
+                  <Sparkles className="h-8 w-8 text-[#0F5C6E]/60" />
+                  <h3 className="mt-3 text-base font-bold text-zinc-800">{t.aiTitle}</h3>
+                  <p className="mt-1 max-w-md text-xs leading-relaxed text-zinc-500">{t.aiSub}</p>
                 </div>
               ) : (
                 aiHistory.map((item, idx) => (
                   <div
                     key={idx}
-                    className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5 space-y-3"
+                    className="rounded-3xl border border-[#E7DFD3] bg-white p-6 shadow-2xs space-y-3"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="font-bold text-teal-300">
-                        [{item.mode.toUpperCase()}] Q: {item.q}
-                      </span>
-                      <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
-                        🏷 {t.aiBadge}
+                      <span className="font-bold text-[#0F5C6E]">Q: {item.q}</span>
+                      <span className="rounded-full bg-[#FAF7F2] border border-[#E7DFD3] px-2.5 py-0.5 text-[11px] font-medium text-zinc-600">
+                        {t.aiBadge}
                       </span>
                     </div>
 
-                    <p className="text-sm leading-relaxed text-slate-100">
-                      {item.res.answer}
-                    </p>
+                    <p className="text-sm leading-relaxed text-zinc-800">{item.res.answer}</p>
 
                     {item.res.exif_stripped && (
-                      <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 px-3 py-1.5 text-[11px] text-amber-200">
-                        🔒 NF-09 / AC-11: EXIF & GPS stripped · Auto-deletes in 24h (
-                        {item.res.expires_at})
+                      <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-900">
+                        Privacy (NF-09): EXIF & GPS stripped · Photo auto-deletes in 24h
                       </div>
                     )}
 
-                    {/* Citations */}
                     {item.res.citations.length > 0 ? (
-                      <div className="rounded-xl bg-slate-950/80 p-3 text-xs text-slate-300">
-                        <div className="font-bold text-emerald-300">
-                          ✓ Grounded Citation (Groundedness ≥ 95%):
+                      <div className="rounded-2xl bg-[#E6F3F5]/60 p-3.5 text-xs">
+                        <div className="font-bold text-[#0F5C6E]">
+                          Verified Museum Citation (Groundedness ≥ 95%)
                         </div>
                         {item.res.citations.map((c, i) => (
-                          <div key={i} className="mt-1 text-slate-400">
-                            • {c.source_title} (chunk: {c.chunk_id.slice(0, 8)}, score: {c.score})
+                          <div key={i} className="mt-1 text-zinc-600">
+                            • {c.source_title} (relevance: {c.score})
                           </div>
                         ))}
                       </div>
                     ) : (
-                      <div className="rounded-xl bg-amber-500/10 border border-amber-400/30 p-3 text-xs text-amber-200">
-                        ⚠ AI-06 Safe Refusal: No verified fragment found in knowledge base.
+                      <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3.5 text-xs font-medium text-amber-900">
+                        AI-06 Safe Refusal: No verified fragment found in the museum knowledge base.
                       </div>
                     )}
 
-                    {/* Feedback Buttons (AI-08) */}
-                    <div className="flex items-center justify-between pt-2 border-t border-slate-800 text-xs">
+                    <div className="flex items-center justify-between border-t border-[#E7DFD3] pt-3 text-xs">
                       <div className="flex gap-2">
                         <button
                           type="button"
@@ -755,16 +969,16 @@ export default function HomePage() {
                             const copy = [...aiHistory];
                             copy[idx].feedback = "helpful";
                             setAiHistory(copy);
-                            enqueueAnalyticsEvent("ai_feedback", { rating: "helpful", lang });
                             void sendAIFeedback(item.res.message_id, "helpful");
                           }}
-                          className={`rounded-lg px-2.5 py-1 border cursor-pointer ${
+                          className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 cursor-pointer ${
                             item.feedback === "helpful"
-                              ? "border-emerald-400 bg-emerald-500/20 text-emerald-200"
-                              : "border-slate-700 text-slate-300"
+                              ? "border-emerald-400 bg-emerald-50 text-emerald-700"
+                              : "border-[#E7DFD3] text-zinc-600"
                           }`}
                         >
-                          👍 {t.aiHelpful}
+                          <ThumbsUp className="h-3 w-3" />
+                          {t.aiHelpful}
                         </button>
                         <button
                           type="button"
@@ -772,16 +986,16 @@ export default function HomePage() {
                             const copy = [...aiHistory];
                             copy[idx].feedback = "not_helpful";
                             setAiHistory(copy);
-                            enqueueAnalyticsEvent("ai_feedback", { rating: "not_helpful", lang });
                             void sendAIFeedback(item.res.message_id, "not_helpful");
                           }}
-                          className={`rounded-lg px-2.5 py-1 border cursor-pointer ${
+                          className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 cursor-pointer ${
                             item.feedback === "not_helpful"
-                              ? "border-rose-400 bg-rose-500/20 text-rose-200"
-                              : "border-slate-700 text-slate-300"
+                              ? "border-rose-400 bg-rose-50 text-rose-700"
+                              : "border-[#E7DFD3] text-zinc-600"
                           }`}
                         >
-                          👎 {t.aiNotHelpful}
+                          <ThumbsDown className="h-3 w-3" />
+                          {t.aiNotHelpful}
                         </button>
                         <button
                           type="button"
@@ -789,391 +1003,286 @@ export default function HomePage() {
                             const copy = [...aiHistory];
                             copy[idx].feedback = "reported";
                             setAiHistory(copy);
-                            enqueueAnalyticsEvent("ai_feedback", { rating: "error", lang });
                             void sendAIFeedback(item.res.message_id, "error");
                           }}
-                          className="rounded-lg border border-slate-700 px-2.5 py-1 text-slate-400 hover:text-amber-300 cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-full border border-[#E7DFD3] px-3 py-1 text-zinc-500 hover:text-amber-700 cursor-pointer"
                         >
-                          ⚑ {t.aiReportError}
+                          <Flag className="h-3 w-3" />
+                          {t.aiReportError}
                         </button>
                       </div>
-                      <span className="text-slate-500">
-                        Limit left today: {item.res.remaining_today}
-                      </span>
+                      <span className="text-zinc-400">Left today: {item.res.remaining_today}</span>
                     </div>
                   </div>
                 ))
               )}
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* ==================== SECTION 6: VERIFIED LOCAL GUIDES ==================== */}
+      <section id="guides" className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="font-editorial text-3xl font-bold text-zinc-900 sm:text-4xl">
+              {t.guidesTitle}
+            </h2>
+            <p className="mt-2 text-sm text-zinc-600">{t.guidesSub}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <select
+              value={guideLangFilter}
+              onChange={(e) => setGuideLangFilter(e.target.value)}
+              className="rounded-full border border-[#E7DFD3] bg-white px-4 py-2 text-xs font-semibold text-zinc-800"
+            >
+              <option value="all">All Languages (KAA / UZ / RU / EN)</option>
+              <option value="kaa">Qaraqalpaqsha (KAA)</option>
+              <option value="uz">O‘zbekcha (UZ)</option>
+              <option value="ru">Русский (RU)</option>
+              <option value="en">English (EN)</option>
+            </select>
+            <label className="inline-flex items-center gap-2 rounded-full border border-[#E7DFD3] bg-white px-4 py-2 text-xs font-semibold text-zinc-800 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={only4x4}
+                onChange={(e) => setOnly4x4(e.target.checked)}
+                className="accent-[#0F5C6E]"
+              />
+              <Truck className="h-3.5 w-3.5 text-[#C2783B]" />
+              {t.filter4x4}
+            </label>
+          </div>
+        </div>
+
+        {bookingSuccess && (
+          <div className="mt-6 flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-emerald-800">
+            <CheckCircle2 className="h-5 w-5 shrink-0" />
+            {bookingSuccess} · {t.timer24h}
+          </div>
         )}
 
-        {/* TAB 4: VERIFIED LOCAL GUIDES & REQUESTS (GD-01..04) */}
-        {tab === "guides" && (
-          <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
-              <div>
-                <h2 className="text-lg font-bold text-white">{t.guidesTitle}</h2>
-                <p className="mt-1 text-xs text-slate-300">{t.guidesSub}</p>
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <select
-                  value={guideLangFilter}
-                  onChange={(e) => setGuideLangFilter(e.target.value)}
-                  className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-semibold text-slate-200"
-                >
-                  <option value="all">All Languages (kaa / uz / ru / en)</option>
-                  <option value="kaa">Qaraqalpaqsha (kaa)</option>
-                  <option value="uz">O‘zbekcha (uz)</option>
-                  <option value="ru">Русский (ru)</option>
-                  <option value="en">English (en)</option>
-                </select>
-                <label className="flex items-center gap-2 text-xs font-semibold text-slate-200 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={only4x4}
-                    onChange={(e) => setOnly4x4(e.target.checked)}
-                    className="accent-teal-400"
-                  />
-                  🚙 {t.filter4x4}
-                </label>
-              </div>
-            </div>
-
-            {bookingSuccess && (
-              <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/15 p-4 text-sm font-semibold text-emerald-200">
-                ✅ {bookingSuccess} · {t.timer24h}
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-              {guides
-                .filter((g) => g.status === "approved")
-                .filter((g) =>
-                  guideLangFilter === "all"
-                    ? true
-                    : g.languages.includes(guideLangFilter as Lang)
-                )
-                .filter((g) => (only4x4 ? g.has_4x4 : true))
-                .map((g) => (
-                  <div
-                    key={g.id}
-                    className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900/90 p-5"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">
-                          ✓ Verified Guide · ★ {g.rating}
-                        </span>
-                        {g.has_4x4 && (
-                          <span className="rounded bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-300">
-                            🚙 4×4 Off-Road
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="mt-3 text-base font-bold text-white">
-                        {g.display_name}
-                      </h3>
-                      <p className="mt-1 text-xs text-slate-300">{g.bio}</p>
-
-                      <div className="mt-3 flex flex-wrap gap-1.5">
-                        {g.languages.map((l) => (
-                          <span
-                            key={l}
-                            className="rounded bg-slate-800 px-2 py-0.5 text-[11px] font-semibold uppercase text-teal-300"
-                          >
-                            {l}
-                          </span>
-                        ))}
-                        {g.specialties.map((s) => (
-                          <span
-                            key={s}
-                            className="rounded bg-slate-800/60 px-2 py-0.5 text-[11px] text-slate-400"
-                          >
-                            #{s}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="mt-5 flex items-center justify-between border-t border-slate-800 pt-4">
-                      <div className="text-sm font-bold text-white">
-                        from ${g.price_from_usd}{" "}
-                        <span className="text-xs font-normal text-slate-400">/ day</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setBookingGuide(g)}
-                        className="rounded-xl bg-teal-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-teal-400 cursor-pointer"
+        <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
+          {guides
+            .filter((g) => g.status === "approved")
+            .filter((g) =>
+              guideLangFilter === "all" ? true : g.languages.includes(guideLangFilter as Lang)
+            )
+            .filter((g) => (only4x4 ? g.has_4x4 : true))
+            .map((g) => (
+              <div
+                key={g.id}
+                className="flex flex-col justify-between rounded-3xl border border-[#E7DFD3] bg-white p-6 shadow-2xs transition hover:shadow-md"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div
+                        className={`flex h-12 w-12 items-center justify-center rounded-2xl text-sm font-bold text-white ${g.avatar_color}`}
                       >
-                        {t.bookGuide}
-                      </button>
+                        {g.avatar_initials}
+                      </div>
+                      <div>
+                        <h3 className="text-base font-bold text-zinc-900">{g.display_name}</h3>
+                        <p className="text-xs text-zinc-500">{g.city}</p>
+                      </div>
+                    </div>
+                    <div className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800">
+                      <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
+                      {g.rating} ({g.reviews_count})
                     </div>
                   </div>
-                ))}
-            </div>
 
-            {/* Booking Request Modal (GD-04) */}
-            {bookingGuide && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-                <div className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-base font-bold text-white">
-                      {t.bookGuide}: {bookingGuide.display_name}
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() => setBookingGuide(null)}
-                      className="text-slate-400 hover:text-white cursor-pointer"
-                    >
-                      ✕
-                    </button>
+                  <p className="mt-4 text-sm leading-relaxed text-zinc-600">{g.bio[lang]}</p>
+
+                  <div className="mt-4 flex flex-wrap gap-1.5">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
+                      <UserCheck className="h-3 w-3" />
+                      Verified
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#FAF7F2] border border-[#E7DFD3] px-2.5 py-1 text-[11px] font-medium text-zinc-700">
+                      <Truck className="h-3 w-3 text-[#C2783B]" />
+                      {g.vehicle}
+                    </span>
+                    {g.languages.map((l) => (
+                      <span
+                        key={l}
+                        className="rounded-full bg-[#E6F3F5] px-2.5 py-1 text-[11px] font-bold uppercase text-[#0F5C6E]"
+                      >
+                        {l}
+                      </span>
+                    ))}
                   </div>
-                  <div className="grid grid-cols-2 gap-3 text-xs">
-                    <div>
-                      <label className="text-slate-400">Date from</label>
-                      <input
-                        type="date"
-                        value={bookingDates.from}
-                        onChange={(e) =>
-                          setBookingDates({ ...bookingDates, from: e.target.value })
-                        }
-                        className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-slate-400">Date to</label>
-                      <input
-                        type="date"
-                        value={bookingDates.to}
-                        onChange={(e) =>
-                          setBookingDates({ ...bookingDates, to: e.target.value })
-                        }
-                        className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-white"
-                      />
-                    </div>
+                </div>
+
+                <div className="mt-6 flex items-center justify-between border-t border-[#E7DFD3] pt-4">
+                  <div>
+                    <span className="text-lg font-extrabold text-zinc-900">${g.price_from_usd}</span>
+                    <span className="text-xs text-zinc-500"> / day</span>
                   </div>
-                  <div className="text-xs">
-                    <label className="text-slate-400">Group size</label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={40}
-                      value={bookingDates.group}
-                      onChange={(e) =>
-                        setBookingDates({ ...bookingDates, group: Number(e.target.value) })
-                      }
-                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-white"
-                    />
-                  </div>
-                  <div className="text-xs">
-                    <label className="text-slate-400">Route & Wishes</label>
-                    <textarea
-                      rows={2}
-                      value={bookingDates.notes}
-                      onChange={(e) =>
-                        setBookingDates({ ...bookingDates, notes: e.target.value })
-                      }
-                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-white"
-                    />
-                  </div>
-                  <p className="text-[11px] text-amber-300">{t.timer24h}</p>
                   <button
                     type="button"
-                    onClick={async () => {
-                      enqueueAnalyticsEvent("request_sent", { guide_id: bookingGuide.id });
-                      await sendGuideRequest(bookingGuide.id, {
-                        date_from: bookingDates.from,
-                        date_to: bookingDates.to,
-                        group_size: bookingDates.group,
-                        notes: bookingDates.notes,
-                      });
-                      setBookingSuccess(
-                        `${t.requestSent} (${bookingGuide.display_name}, ${bookingDates.from} → ${bookingDates.to})`
-                      );
-                      setBookingGuide(null);
-                    }}
-                    className="w-full rounded-xl bg-teal-500 py-2.5 text-xs font-bold text-slate-950 hover:bg-teal-400 cursor-pointer"
+                    onClick={() => setBookingGuide(g)}
+                    className="rounded-full bg-[#0F5C6E] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[#0B4756] cursor-pointer"
                   >
-                    📨 Confirm & Notify Guide (Telegram + Email)
+                    {t.bookGuide}
                   </button>
                 </div>
               </div>
-            )}
-          </div>
-        )}
+            ))}
+        </div>
+      </section>
 
-        {/* TAB 5: CMS & ADMIN DASHBOARD (CM-01..06, AD-01..04) */}
-        {tab === "admin" && (
-          <div className="space-y-6">
-            {/* Admin Metrics & Emergency AI Kill Switch (AD-03, AD-04, AC-12) */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-              <div className="rounded-2xl border border-slate-800 bg-slate-900 p-4">
-                <div className="text-xs text-slate-400">Published Audio Tracks (AC-02)</div>
-                <div className="mt-1 text-2xl font-black text-teal-400">
-                  {places.length * 4} / {places.length * 4}
-                </div>
-                <div className="text-[11px] text-slate-500">kaa · uz · ru · en</div>
+      {/* ==================== EDITORIAL FOOTER ==================== */}
+      <footer className="mt-auto border-t border-[#E7DFD3] bg-white">
+        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 py-12 sm:px-6 md:grid-cols-4">
+          <div className="md:col-span-2">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F5C6E] text-white">
+                <Headphones className="h-4 w-4" />
               </div>
-              <div className="rounded-2xl border border-slate-800 bg-slate-900 p-4">
-                <div className="text-xs text-slate-400">AI Groundedness (AC-04)</div>
-                <div className="mt-1 text-2xl font-black text-emerald-400">97.4%</div>
-                <div className="text-[11px] text-slate-500">Target ≥ 95% · Hallucinations ≤ 2%</div>
-              </div>
-              <div className="rounded-2xl border border-slate-800 bg-slate-900 p-4">
-                <div className="text-xs text-slate-400">AI Cost Today (AD-03)</div>
-                <div className="mt-1 text-2xl font-black text-amber-300">${aiCostToday}</div>
-                <div className="text-[11px] text-slate-500">Daily budget cap: $10.00</div>
-              </div>
-              <div className="rounded-2xl border border-slate-800 bg-slate-900 p-4 flex flex-col justify-between">
-                <div className="text-xs text-slate-400">AI Emergency Kill Switch (AD-04)</div>
+              <span className="font-editorial text-lg font-bold text-zinc-900">{t.brand}</span>
+            </div>
+            <p className="mt-3 max-w-md text-xs leading-relaxed text-zinc-500">{t.footerDesc}</p>
+          </div>
+
+          <div>
+            <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-900">
+              {t.footerRegions}
+            </h4>
+            <ul className="mt-3 space-y-2 text-xs text-zinc-500">
+              <li>Karakalpakstan (Nukus · Moynaq · Khorezm)</li>
+              <li>Samarkand · Bukhara · Khiva</li>
+              <li>Silk Road International Expansion</li>
+            </ul>
+          </div>
+
+          <div>
+            <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-900">
+              {t.footerProduct}
+            </h4>
+            <ul className="mt-3 space-y-2 text-xs text-zinc-500">
+              <li>
+                <Link href={`/q/savitsky01?lang=${lang}`} className="hover:text-[#0F5C6E]">
+                  1-Tap QR Audio Demo
+                </Link>
+              </li>
+              <li>
                 <button
                   type="button"
-                  onClick={() => setAiEnabled((v) => !v)}
-                  className={`mt-2 rounded-xl px-3 py-2 text-xs font-bold cursor-pointer ${
-                    aiEnabled
-                      ? "bg-rose-500/20 text-rose-300 border border-rose-500/40"
-                      : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
-                  }`}
+                  onClick={() => setCmsOpen(true)}
+                  className="hover:text-[#0F5C6E] cursor-pointer"
                 >
-                  {aiEnabled ? "🛑 Disable AI Subsystem" : "▶ Re-enable AI Subsystem"}
+                  {t.cmsTitle}
                 </button>
-              </div>
-            </div>
-
-            {/* CMS Role Simulator & Dual-Verification Workflow (CM-01..05, AD-01) */}
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-bold text-white">{t.cmsTitle}</h2>
-                  <p className="text-xs text-slate-400">
-                    CM-04 Two-step review: Author (draft → in_review) → Native Speaker Editor (in_review → published)
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="text-slate-400">Active RBAC Role (AD-01):</span>
-                  {(["content_manager", "editor", "admin"] as const).map((r) => (
-                    <button
-                      key={r}
-                      type="button"
-                      onClick={() => setCmsRole(r)}
-                      className={`rounded-lg px-2.5 py-1 font-bold cursor-pointer ${
-                        cmsRole === r
-                          ? "bg-teal-500 text-slate-950"
-                          : "bg-slate-800 text-slate-300"
-                      }`}
-                    >
-                      {r}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {cmsMessage && (
-                <div className="rounded-xl border border-teal-500/40 bg-teal-500/10 p-3 text-xs font-semibold text-teal-200">
-                  {cmsMessage}
-                </div>
-              )}
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-slate-800 text-slate-400">
-                    <tr>
-                      <th className="py-2 pr-3">Place</th>
-                      <th className="py-2 pr-3">Lang ({lang.toUpperCase()}) Title</th>
-                      <th className="py-2 pr-3">Status & Ver</th>
-                      <th className="py-2 pr-3">Audio Pipeline (CM-02 / CM-03)</th>
-                      <th className="py-2">Workflow Actions (CM-04 / CM-05)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-800/70">
-                    {places.map((p) => (
-                      <tr key={p.slug}>
-                        <td className="py-3 pr-3 font-mono text-teal-300">{p.slug}</td>
-                        <td className="py-3 pr-3 font-semibold text-white">
-                          {p.titles[lang]}
-                        </td>
-                        <td className="py-3 pr-3">
-                          <span className="rounded bg-slate-800 px-2 py-0.5 font-bold uppercase text-emerald-300">
-                            {p.status} · v{p.version}
-                          </span>
-                        </td>
-                        <td className="py-3 pr-3 space-x-1.5">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setCmsMessage(
-                                `🎙 CM-02: Narrator audio attached for ${p.slug} (${lang.toUpperCase()}), loudness normalized to -16.0 LUFS, encoded to Opus.`
-                              )
-                            }
-                            className="rounded bg-slate-800 px-2 py-1 text-slate-200 hover:bg-slate-700 cursor-pointer"
-                          >
-                            Upload Narrator (-16 LUFS)
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleGenerateTTSDraft(p.slug)}
-                            className="rounded bg-slate-800 px-2 py-1 text-teal-300 hover:bg-slate-700 cursor-pointer"
-                          >
-                            TTS Draft
-                          </button>
-                        </td>
-                        <td className="py-3 space-x-1.5">
-                          <button
-                            type="button"
-                            onClick={() => handleTransitionContent(p.slug, "in_review")}
-                            className="rounded bg-amber-500/20 px-2 py-1 text-amber-300 cursor-pointer"
-                          >
-                            → In Review
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleTransitionContent(p.slug, "published")}
-                            className="rounded bg-emerald-500/20 px-2 py-1 text-emerald-300 cursor-pointer"
-                          >
-                            → Publish
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setCmsMessage(
-                                `🖨 CM-05: A4 QR Stand layout generated for ${p.slug} (/q/${p.qr_hash}) with 4-language headlines.`
-                              )
-                            }
-                            className="rounded bg-slate-800 px-2 py-1 text-slate-300 cursor-pointer"
-                          >
-                            QR Stand A4
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+              </li>
+              <li>Full-Stack API: /api/v1/places · /ai/chat</li>
+            </ul>
           </div>
-        )}
-      </main>
+        </div>
+      </footer>
 
-      {/* Passwordless OTP Auth Modal (NF-08, AI-07 30 req/day) */}
-      {authModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="w-full max-w-sm rounded-2xl border border-slate-700 bg-slate-900 p-6 space-y-4">
+      {/* ==================== GUIDE BOOKING MODAL ==================== */}
+      {bookingGuide && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-3xl border border-[#E7DFD3] bg-white p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-white">🔐 Passwordless OTP Login</h3>
+              <h3 className="font-editorial text-xl font-bold text-zinc-900">
+                {bookingGuide.display_name}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setBookingGuide(null)}
+                className="rounded-full p-1 text-zinc-400 hover:text-zinc-900 cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="font-semibold text-zinc-600">Date from</label>
+                <input
+                  type="date"
+                  value={bookingDates.from}
+                  onChange={(e) => setBookingDates({ ...bookingDates, from: e.target.value })}
+                  className="mt-1 w-full rounded-xl border border-[#E7DFD3] bg-[#FAF7F2] p-2.5 text-zinc-900"
+                />
+              </div>
+              <div>
+                <label className="font-semibold text-zinc-600">Date to</label>
+                <input
+                  type="date"
+                  value={bookingDates.to}
+                  onChange={(e) => setBookingDates({ ...bookingDates, to: e.target.value })}
+                  className="mt-1 w-full rounded-xl border border-[#E7DFD3] bg-[#FAF7F2] p-2.5 text-zinc-900"
+                />
+              </div>
+            </div>
+            <div className="text-xs">
+              <label className="font-semibold text-zinc-600">Group size</label>
+              <input
+                type="number"
+                min={1}
+                max={40}
+                value={bookingDates.group}
+                onChange={(e) =>
+                  setBookingDates({ ...bookingDates, group: Number(e.target.value) })
+                }
+                className="mt-1 w-full rounded-xl border border-[#E7DFD3] bg-[#FAF7F2] p-2.5 text-zinc-900"
+              />
+            </div>
+            <div className="text-xs">
+              <label className="font-semibold text-zinc-600">Route & Notes</label>
+              <textarea
+                rows={2}
+                value={bookingDates.notes}
+                onChange={(e) => setBookingDates({ ...bookingDates, notes: e.target.value })}
+                className="mt-1 w-full rounded-xl border border-[#E7DFD3] bg-[#FAF7F2] p-2.5 text-zinc-900"
+              />
+            </div>
+            <p className="text-xs text-[#9A5B25]">{t.timer24h}</p>
+            <button
+              type="button"
+              onClick={async () => {
+                enqueueAnalyticsEvent("request_sent", { guide_id: bookingGuide.id });
+                await sendGuideRequest(bookingGuide.id, {
+                  date_from: bookingDates.from,
+                  date_to: bookingDates.to,
+                  group_size: bookingDates.group,
+                  notes: bookingDates.notes,
+                });
+                setBookingSuccess(
+                  `${t.requestSent} (${bookingGuide.display_name}, ${bookingDates.from} → ${bookingDates.to})`
+                );
+                setBookingGuide(null);
+              }}
+              className="w-full rounded-full bg-[#0F5C6E] py-3 text-xs font-bold text-white hover:bg-[#0B4756] cursor-pointer"
+            >
+              Confirm & Notify Guide (Telegram + Email)
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== OTP AUTH MODAL ==================== */}
+      {authModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-sm rounded-3xl border border-[#E7DFD3] bg-white p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-editorial text-xl font-bold text-zinc-900">Passwordless OTP</h3>
               <button
                 type="button"
                 onClick={() => setAuthModalOpen(false)}
-                className="text-slate-400 hover:text-white cursor-pointer"
+                className="rounded-full p-1 text-zinc-400 hover:text-zinc-900 cursor-pointer"
               >
-                ✕
+                <X className="h-5 w-5" />
               </button>
             </div>
-            <p className="text-xs text-slate-400">
-              Sign in with a 6-digit email code to unlock 30 AI requests/day and direct guide booking requests.
+            <p className="text-xs text-zinc-500">
+              Sign in with email code to unlock 30 AI requests/day and saved trip preferences.
             </p>
             {otpStatus && (
-              <div className="rounded-lg border border-teal-500/30 bg-teal-500/10 p-2.5 text-xs text-teal-200">
+              <div className="rounded-xl bg-[#E6F3F5] p-3 text-xs font-medium text-[#0F5C6E]">
                 {otpStatus}
               </div>
             )}
@@ -1183,8 +1292,8 @@ export default function HomePage() {
                   type="email"
                   value={otpEmail}
                   onChange={(e) => setOtpEmail(e.target.value)}
-                  placeholder="tourist@example.com"
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-sm text-white"
+                  placeholder="traveler@example.com"
+                  className="w-full rounded-xl border border-[#E7DFD3] bg-[#FAF7F2] p-3 text-sm text-zinc-900"
                 />
                 <button
                   type="button"
@@ -1193,12 +1302,16 @@ export default function HomePage() {
                     const res = await requestOtp(otpEmail.trim());
                     if (res.ok) {
                       setOtpStep("code");
-                      setOtpStatus("OTP code sent! Enter the 6-digit code below.");
+                      setOtpStatus(
+                        res.demo_hint
+                          ? `Code sent! Demo code: ${res.demo_hint}`
+                          : "OTP code sent to your email."
+                      );
                     } else {
-                      setOtpStatus(res.detail || "Unable to request OTP.");
+                      setOtpStatus(res.detail || "Failed");
                     }
                   }}
-                  className="w-full rounded-xl bg-teal-500 py-2.5 text-xs font-bold text-slate-950 hover:bg-teal-400 cursor-pointer"
+                  className="w-full rounded-full bg-[#0F5C6E] py-3 text-xs font-bold text-white hover:bg-[#0B4756] cursor-pointer"
                 >
                   Send 6-Digit Code
                 </button>
@@ -1211,7 +1324,7 @@ export default function HomePage() {
                   value={otpCode}
                   onChange={(e) => setOtpCode(e.target.value)}
                   placeholder="123456"
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-center font-mono text-lg tracking-widest text-white"
+                  className="w-full rounded-xl border border-[#E7DFD3] bg-[#FAF7F2] p-3 text-center font-mono text-lg tracking-widest text-zinc-900"
                 />
                 <button
                   type="button"
@@ -1227,12 +1340,124 @@ export default function HomePage() {
                       setOtpStatus(res.detail || "Invalid code");
                     }
                   }}
-                  className="w-full rounded-xl bg-teal-500 py-2.5 text-xs font-bold text-slate-950 hover:bg-teal-400 cursor-pointer"
+                  className="w-full rounded-full bg-[#0F5C6E] py-3 text-xs font-bold text-white hover:bg-[#0B4756] cursor-pointer"
                 >
                   Verify & Sign In
                 </button>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* ==================== EDITORIAL CMS & ADMIN MODAL ==================== */}
+      {cmsOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+          <div className="max-h-[85vh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-[#E7DFD3] bg-white p-6 shadow-2xl space-y-5">
+            <div className="flex items-center justify-between border-b border-[#E7DFD3] pb-4">
+              <div>
+                <h3 className="font-editorial text-2xl font-bold text-zinc-900">{t.cmsTitle}</h3>
+                <p className="text-xs text-zinc-500">
+                  Two-step editorial workflow (CM-04), AI budget monitor (AD-03), Kill Switch (AD-04)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCmsOpen(false)}
+                className="rounded-full p-2 text-zinc-500 hover:bg-zinc-100 cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="rounded-2xl border border-[#E7DFD3] bg-[#FAF7F2] p-4">
+                <div className="text-xs text-zinc-500">Published Tracks (4 Langs)</div>
+                <div className="mt-1 text-2xl font-bold text-[#0F5C6E]">
+                  {places.length * 4} / {places.length * 4}
+                </div>
+              </div>
+              <div className="rounded-2xl border border-[#E7DFD3] bg-[#FAF7F2] p-4">
+                <div className="text-xs text-zinc-500">AI Spend Today (Cap $10)</div>
+                <div className="mt-1 text-2xl font-bold text-[#C2783B]">${aiCostToday}</div>
+              </div>
+              <div className="flex flex-col justify-between rounded-2xl border border-[#E7DFD3] bg-[#FAF7F2] p-4">
+                <div className="text-xs text-zinc-500">Emergency AI Kill Switch</div>
+                <button
+                  type="button"
+                  onClick={() => setAiEnabled((v) => !v)}
+                  className={`mt-2 rounded-full px-3 py-1.5 text-xs font-bold cursor-pointer ${
+                    aiEnabled
+                      ? "bg-rose-100 text-rose-800 border border-rose-200"
+                      : "bg-emerald-100 text-emerald-800 border border-emerald-200"
+                  }`}
+                >
+                  {aiEnabled ? "Disable AI" : "Re-enable AI"}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-semibold text-zinc-600">RBAC Role:</span>
+              {(["content_manager", "editor", "admin"] as const).map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => setCmsRole(r)}
+                  className={`rounded-full px-3 py-1 font-bold cursor-pointer ${
+                    cmsRole === r ? "bg-[#0F5C6E] text-white" : "bg-[#FAF7F2] text-zinc-600"
+                  }`}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+
+            {cmsMessage && (
+              <div className="rounded-xl bg-[#E6F3F5] p-3 text-xs font-semibold text-[#0F5C6E]">
+                {cmsMessage}
+              </div>
+            )}
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-[#E7DFD3] text-zinc-500">
+                  <tr>
+                    <th className="py-2 pr-3">Site</th>
+                    <th className="py-2 pr-3">Status</th>
+                    <th className="py-2">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E7DFD3]">
+                  {places.map((p) => (
+                    <tr key={p.slug}>
+                      <td className="py-3 pr-3 font-semibold text-zinc-900">{p.titles[lang]}</td>
+                      <td className="py-3 pr-3">
+                        <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 font-bold uppercase text-emerald-700">
+                          {p.status} v{p.version}
+                        </span>
+                      </td>
+                      <td className="py-3 space-x-2">
+                        <button
+                          type="button"
+                          onClick={() => handleTransitionContent(p.slug, "in_review")}
+                          className="rounded-full bg-amber-50 px-2.5 py-1 font-semibold text-amber-800 cursor-pointer"
+                        >
+                          In Review
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleTransitionContent(p.slug, "published")}
+                          className="rounded-full bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-800 cursor-pointer"
+                        >
+                          Publish
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}

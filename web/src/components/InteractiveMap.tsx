@@ -1,8 +1,17 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { Compass, MapPin, Navigation } from "lucide-react";
 import { Lang, UI_TEXT } from "@/i18n/messages";
 import { PlaceItem } from "@/lib/api";
+
+interface Props {
+  places: PlaceItem[];
+  selectedSlug: string;
+  lang: Lang;
+  onSelect: (slug: string) => void;
+  onSimulateGeofence: (place: PlaceItem) => void;
+}
 
 function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6371000;
@@ -15,18 +24,6 @@ function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number)
   return 2 * R * Math.asin(Math.sqrt(a));
 }
 
-interface Props {
-  places: PlaceItem[];
-  selectedSlug: string;
-  lang: Lang;
-  onSelect: (slug: string) => void;
-  onSimulateGeofence: (place: PlaceItem) => void;
-}
-
-/**
- * Interactive vector map canvas of Karakalpakstan & Ancient Khorezm (PMTiles / MapLibre compatible offline view)
- * Shows object pins, geofence radii (20-100m), and 1-tap GPS proximity simulation (AG-01, AG-05).
- */
 export default function InteractiveMap({
   places,
   selectedSlug,
@@ -59,130 +56,166 @@ export default function InteractiveMap({
           }
         }
       },
-      () => setNearestInfo("GPS permission denied or unavailable"),
+      () => setNearestInfo("GPS permission unavailable"),
       { enableHighAccuracy: true, maximumAge: 5000 }
     );
     return () => navigator.geolocation.clearWatch(watchId);
   }, [gpsActive, places, lang, onSimulateGeofence]);
 
-  // Normalize lat/lng to SVG viewport (lat 41.8..43.9, lng 58.9..61.0)
+  // Cleanly project Uzbekistan & Karakalpakstan coordinates without crowding
   const toXY = (lat: number, lng: number) => {
-    const x = ((lng - 58.8) / 2.3) * 520 + 40;
-    const y = ((44.0 - lat) / 2.3) * 260 + 25;
-    return { x: Math.max(40, Math.min(560, x)), y: Math.max(30, Math.min(270, y)) };
+    const x = ((lng - 58.6) / 9.2) * 500 + 50;
+    const y = ((44.2 - lat) / 5.0) * 230 + 35;
+    return { x: Math.max(45, Math.min(555, x)), y: Math.max(35, Math.min(265, y)) };
   };
 
+  const selectedPlace = places.find((p) => p.slug === selectedSlug) || places[0];
+
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
+    <div className="rounded-3xl border border-[#E7DFD3] bg-white p-5 shadow-sm">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs font-semibold text-teal-300">
-          <span className="inline-block h-2.5 w-2.5 rounded-full bg-teal-400" />
-          <span>MapLibre / PMTiles Offline Vector Canvas · Qaraqalpaqstan & Xorezm</span>
+        <div className="flex items-center gap-2 text-xs font-bold text-zinc-800">
+          <Compass className="h-4 w-4 text-[#0F5C6E]" />
+          <span>Offline Vector Map · Karakalpakstan & Silk Road</span>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setGpsActive((v) => !v)}
-            className={`rounded-lg border px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition cursor-pointer ${
               gpsActive
-                ? "border-emerald-400/50 bg-emerald-500/20 text-emerald-200"
-                : "border-slate-700 bg-slate-800 text-slate-300 hover:border-teal-400"
+                ? "border-emerald-600/30 bg-emerald-50 text-emerald-800"
+                : "border-[#E7DFD3] bg-[#FAF7F2] text-zinc-700 hover:border-[#0F5C6E]"
             }`}
           >
-            {gpsActive ? "📡 Live GPS: ON" : "📡 Live GPS"}
+            <Navigation className="h-3.5 w-3.5" />
+            {gpsActive ? "Live GPS: ON" : "Live GPS"}
           </button>
           <button
             type="button"
             onClick={() => {
-              const current = places.find((p) => p.slug === selectedSlug) || places[0];
-              if (current) onSimulateGeofence(current);
+              if (selectedPlace) onSimulateGeofence(selectedPlace);
             }}
-            className="rounded-lg border border-amber-400/40 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-300 hover:bg-amber-500/20 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#C2783B]/35 bg-[#C2783B]/10 px-3 py-1 text-xs font-semibold text-[#9A5B25] transition hover:bg-[#C2783B]/20 cursor-pointer"
           >
-            📍 Geofence Test ({t.geofenceAction})
+            <MapPin className="h-3.5 w-3.5" />
+            Geofence Test
           </button>
         </div>
       </div>
+
       {nearestInfo && (
-        <div className="mb-2 text-[11px] text-teal-300">📡 Nearest: {nearestInfo}</div>
+        <div className="mb-2 rounded-xl bg-[#E6F3F5] px-3 py-1.5 text-xs font-medium text-[#0F5C6E]">
+          {nearestInfo}
+        </div>
       )}
 
-      <div className="relative overflow-hidden rounded-xl border border-slate-800 bg-gradient-to-br from-slate-950 via-slate-900 to-teal-950/40">
-        <svg viewBox="0 0 600 300" className="h-64 w-full">
-          {/* Grid lines & Amu Darya / Aral Sea stylized contours */}
+      {/* Clean Parchment Cartographic SVG (zero overlapping text labels) */}
+      <div className="relative overflow-hidden rounded-2xl border border-[#E7DFD3] bg-[#F5EFE6]">
+        <svg viewBox="0 0 600 300" className="h-60 w-full">
           <defs>
-            <pattern id="mapGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <pattern id="silkGrid" width="36" height="36" patternUnits="userSpaceOnUse">
               <path
-                d="M 40 0 L 0 0 0 40"
+                d="M 36 0 L 0 0 0 36"
                 fill="none"
-                stroke="rgba(148,163,184,0.08)"
+                stroke="rgba(15, 92, 110, 0.07)"
                 strokeWidth="1"
               />
             </pattern>
           </defs>
-          <rect width="600" height="300" fill="url(#mapGrid)" />
+          <rect width="600" height="300" fill="url(#silkGrid)" />
 
-          {/* Aral Sea remnant contour */}
+          {/* Aral Sea contour */}
           <ellipse
-            cx="115"
-            cy="48"
-            rx="65"
-            ry="28"
-            fill="rgba(13,148,136,0.12)"
-            stroke="rgba(45,212,191,0.25)"
+            cx="95"
+            cy="55"
+            rx="56"
+            ry="24"
+            fill="rgba(15, 92, 110, 0.14)"
+            stroke="rgba(15, 92, 110, 0.35)"
             strokeDasharray="4 4"
           />
-          <text x="85" y="45" fill="rgba(45,212,191,0.5)" fontSize="10" fontWeight="600">
-            ARAL SEA / MOYNAQ
+          <text
+            x="95"
+            y="59"
+            textAnchor="middle"
+            fill="#0F5C6E"
+            fontSize="9"
+            fontWeight="700"
+            letterSpacing="1"
+          >
+            ARAL SEA
           </text>
 
-          {/* Amu Darya river path */}
+          {/* Amu Darya & Silk Road Trade Line */}
           <path
-            d="M 110 75 Q 210 155 265 195 T 490 275"
+            d="M 95 82 Q 160 140 230 170 T 505 245"
             fill="none"
-            stroke="rgba(56,189,248,0.25)"
-            strokeWidth="4"
+            stroke="rgba(15, 92, 110, 0.28)"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+          <path
+            d="M 95 82 Q 160 140 230 170 T 505 245"
+            fill="none"
+            stroke="rgba(194, 120, 59, 0.45)"
+            strokeWidth="1.5"
+            strokeDasharray="5 5"
           />
 
-          {/* Object Pins & Geofence circles */}
-          {places.map((p) => {
+          {/* Clean Numbered Pins */}
+          {places.map((p, idx) => {
             const { x, y } = toXY(p.lat, p.lng);
             const active = p.slug === selectedSlug;
             return (
-              <g
-                key={p.slug}
-                onClick={() => onSelect(p.slug)}
-                className="cursor-pointer"
-              >
+              <g key={p.slug} onClick={() => onSelect(p.slug)} className="cursor-pointer">
+                {active && (
+                  <circle
+                    cx={x}
+                    cy={y}
+                    r={22}
+                    fill="rgba(15, 92, 110, 0.14)"
+                    stroke="#0F5C6E"
+                    strokeWidth="1.5"
+                    strokeDasharray="3 3"
+                  />
+                )}
                 <circle
                   cx={x}
                   cy={y}
-                  r={active ? 24 : 16}
-                  fill={active ? "rgba(20,184,166,0.22)" : "rgba(148,163,184,0.12)"}
-                  stroke={active ? "#2dd4bf" : "rgba(148,163,184,0.3)"}
-                  strokeDasharray="3 3"
-                />
-                <circle
-                  cx={x}
-                  cy={y}
-                  r={active ? 8 : 6}
-                  fill={active ? "#2dd4bf" : "#fbbf24"}
-                  stroke="#090d16"
-                  strokeWidth="2"
+                  r={active ? 12 : 9}
+                  fill={active ? "#0F5C6E" : "#C2783B"}
+                  stroke="#FFFFFF"
+                  strokeWidth="2.5"
                 />
                 <text
-                  x={x + 12}
-                  y={y + 4}
-                  fill={active ? "#ffffff" : "#cbd5e1"}
-                  fontSize={active ? "11" : "10"}
-                  fontWeight={active ? "700" : "500"}
+                  x={x}
+                  y={y + 3.5}
+                  textAnchor="middle"
+                  fill="#FFFFFF"
+                  fontSize={active ? "10" : "9"}
+                  fontWeight="700"
                 >
-                  {p.titles[lang].slice(0, 26)}
+                  {idx + 1}
                 </text>
               </g>
             );
           })}
         </svg>
+
+        {/* Floating Clean Active Pin Info Bar */}
+        {selectedPlace && (
+          <div className="flex items-center justify-between border-t border-[#E7DFD3] bg-white/90 px-4 py-2.5 text-xs backdrop-blur">
+            <div className="truncate font-semibold text-zinc-900">
+              <span className="mr-2 inline-block h-2 w-2 rounded-full bg-[#0F5C6E]" />
+              {selectedPlace.titles[lang]}
+            </div>
+            <span className="shrink-0 font-mono text-[11px] text-zinc-500">
+              {selectedPlace.lat.toFixed(2)}°N, {selectedPlace.lng.toFixed(2)}°E ·{" "}
+              {selectedPlace.geofence_radius_m}m
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );

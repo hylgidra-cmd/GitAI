@@ -81,10 +81,12 @@ export interface QueuedEvent {
   props: Record<string, unknown>;
 }
 
+const DEFAULT_API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api/v1";
+
 export function enqueueAnalyticsEvent(
   name: string,
   props: Record<string, unknown> = {},
-  apiBase = "http://localhost:8000/api/v1"
+  apiBase = DEFAULT_API_BASE
 ): void {
   if (typeof window === "undefined") return;
   const queue: QueuedEvent[] = JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]");
@@ -96,7 +98,7 @@ export function enqueueAnalyticsEvent(
 }
 
 export async function flushAnalyticsQueue(
-  apiBase = "http://localhost:8000/api/v1"
+  apiBase = DEFAULT_API_BASE
 ): Promise<number> {
   if (typeof window === "undefined" || !navigator.onLine) return 0;
   const raw = localStorage.getItem(QUEUE_KEY);

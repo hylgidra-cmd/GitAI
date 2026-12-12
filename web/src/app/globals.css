@@ -1,11 +1,30 @@
 @import "tailwindcss";
 
 :root {
-  color-scheme: dark;
+  --bg-parchment: #faf7f2;
+  --surface-card: #ffffff;
+  --ink-primary: #18181b;
+  --ink-muted: #52525b;
+  --brand-teal: #0f5c6e;
+  --brand-teal-light: #e6f3f5;
+  --brand-gold: #c2783b;
+  --border-sand: #e7dfd3;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background-color: #090d16;
-  color: #f8fafc;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background-color: var(--bg-parchment);
+  color: var(--ink-primary);
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+}
+
+.font-editorial {
+  font-family: var(--font-serif), Georgia, serif;
+}
+
+input[type="range"] {
+  accent-color: #0f5c6e;
 }
