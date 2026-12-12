@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, QrCode } from "lucide-react";
-import { LANG_LABELS, Lang, UI_TEXT } from "@/i18n/messages";
+import { LANG_LABELS, LANG_ORDER, Lang, UI_TEXT } from "@/i18n/messages";
 import { PlaceItem, STATIC_PLACES, fetchPlaceByQR } from "@/lib/api";
 import { enqueueAnalyticsEvent } from "@/lib/offline";
 import AudioPlayer from "@/components/AudioPlayer";
@@ -68,7 +68,7 @@ export default function QRPlacePage() {
           </Link>
 
           <div className="flex items-center gap-1 rounded-full border border-[#E7DFD3] bg-white p-1 shadow-2xs">
-            {(["kaa", "uz", "ru", "en"] as Lang[]).map((code) => (
+            {LANG_ORDER.map((code) => (
               <button
                 key={code}
                 type="button"

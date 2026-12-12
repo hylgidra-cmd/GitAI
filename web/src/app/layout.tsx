@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
+import { AppProvider } from "@/components/AppProvider";
 import "./globals.css";
 
 const playfair = Playfair_Display({
@@ -35,7 +36,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${playfair.variable} ${jakarta.variable}`}>
       <body className="min-h-screen bg-[#FAF7F2] text-zinc-900 antialiased selection:bg-[#0F5C6E]/15 selection:text-[#0F5C6E]">
-        {children}
+        <AppProvider>{children}</AppProvider>
         <script
           dangerouslySetInnerHTML={{
             __html: `

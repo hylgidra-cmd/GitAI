@@ -1,11 +1,13 @@
 export type Lang = "kaa" | "uz" | "ru" | "en";
 
 export const LANG_LABELS: Record<Lang, { short: string; native: string }> = {
+  uz: { short: "UZB", native: "O‘zbekcha" },
   kaa: { short: "KAA", native: "Qaraqalpaqsha" },
-  uz: { short: "UZ", native: "O‘zbekcha" },
-  ru: { short: "RU", native: "Русский" },
-  en: { short: "EN", native: "English" },
+  ru: { short: "RUS", native: "Русский" },
+  en: { short: "ENG", native: "English" },
 };
+
+export const LANG_ORDER: Lang[] = ["uz", "kaa", "ru", "en"];
 
 export interface UIStrings {
   brand: string;
@@ -106,7 +108,7 @@ export const UI_TEXT: Record<Lang, UIStrings> = {
     heroCtaPrimary: "Obyektlerdi kóriw",
     heroCtaSecondary: "QR-giddi sınaw",
     statPlaces: "Tariyxıy obyektler",
-    statLangs: "4 til (KAA · UZ · RU · EN)",
+    statLangs: "4 til (UZB · KAA · RUS · ENG)",
     statOffline: "100% Oflayn PWA",
     statAI: "95%+ Faktli AI",
     aboutBadge: "Platforma haqqında",
@@ -188,7 +190,7 @@ export const UI_TEXT: Record<Lang, UIStrings> = {
     heroCtaPrimary: "Obyektlarni ko‘rish",
     heroCtaSecondary: "QR-gidni sinash",
     statPlaces: "Tarixiy obyektlar",
-    statLangs: "4 til (KAA · UZ · RU · EN)",
+    statLangs: "4 til (UZB · KAA · RUS · ENG)",
     statOffline: "100% Oflayn PWA",
     statAI: "95%+ Faktli AI",
     aboutBadge: "Loyiha haqida",
@@ -270,7 +272,7 @@ export const UI_TEXT: Record<Lang, UIStrings> = {
     heroCtaPrimary: "Открыть каталог",
     heroCtaSecondary: "Тест QR-гида",
     statPlaces: "Объектов наследия",
-    statLangs: "4 языка (KAA · UZ · RU · EN)",
+    statLangs: "4 языка (UZB · KAA · RUS · ENG)",
     statOffline: "100% Офлайн PWA",
     statAI: "95%+ Фактный AI",
     aboutBadge: "О платформе",
@@ -352,7 +354,7 @@ export const UI_TEXT: Record<Lang, UIStrings> = {
     heroCtaPrimary: "Explore Places",
     heroCtaSecondary: "Try QR Audio",
     statPlaces: "Heritage Sites",
-    statLangs: "4 Languages (KAA · UZ · RU · EN)",
+    statLangs: "4 Languages (UZB · KAA · RUS · ENG)",
     statOffline: "100% Offline PWA",
     statAI: "95%+ Grounded AI",
     aboutBadge: "About the Platform",
