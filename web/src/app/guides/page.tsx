@@ -6,8 +6,7 @@ import { LANG_LABELS, Lang, UI_TEXT } from "@/i18n/messages";
 import { GuideItem, STATIC_GUIDES, fetchGuides, sendGuideRequest } from "@/lib/api";
 import { enqueueAnalyticsEvent } from "@/lib/offline";
 import { useApp } from "@/components/AppProvider";
-import SiteHeader from "@/components/SiteHeader";
-import SiteFooter from "@/components/SiteFooter";
+import SectionTemplate from "@/components/templates/SectionTemplate";
 
 export default function GuidesPage() {
   const { lang } = useApp();
@@ -30,54 +29,44 @@ export default function GuidesPage() {
   }, []);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF7F2]">
-      <SiteHeader />
-
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-10 sm:px-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <span className="text-xs font-bold uppercase tracking-widest text-[#C2783B]">
-              {t.navGuides}
-            </span>
-            <h1 className="font-editorial mt-1 text-3xl font-bold text-zinc-900 sm:text-4xl">
-              {t.guidesTitle}
-            </h1>
-            <p className="mt-2 text-sm text-zinc-600">{t.guidesSub}</p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <select
-              value={guideLangFilter}
-              onChange={(e) => setGuideLangFilter(e.target.value)}
-              className="rounded-full border border-[#E7DFD3] bg-white px-4 py-2 text-xs font-semibold text-zinc-800"
-            >
-              <option value="all">All Languages (UZB / KAA / RUS / ENG)</option>
-              <option value="uz">UZB · O‘zbekcha</option>
-              <option value="kaa">KAA · Qaraqalpaqsha</option>
-              <option value="ru">RUS · Русский</option>
-              <option value="en">ENG · English</option>
-            </select>
-            <label className="inline-flex items-center gap-2 rounded-full border border-[#E7DFD3] bg-white px-4 py-2 text-xs font-semibold text-zinc-800 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={only4x4}
-                onChange={(e) => setOnly4x4(e.target.checked)}
-                className="accent-[#0F5C6E]"
-              />
-              <Truck className="h-3.5 w-3.5 text-[#C2783B]" />
-              {t.filter4x4}
-            </label>
-          </div>
+    <SectionTemplate
+      badge={t.navGuides}
+      title={t.guidesTitle}
+      subtitle={t.guidesSub}
+      actions={
+        <>
+          <select
+            value={guideLangFilter}
+            onChange={(e) => setGuideLangFilter(e.target.value)}
+            className="rounded-full border border-[#E7DFD3] bg-white px-4 py-2 text-xs font-semibold text-zinc-800"
+          >
+            <option value="all">All Languages (UZB / KAA / RUS / ENG)</option>
+            <option value="uz">UZB · O‘zbekcha</option>
+            <option value="kaa">KAA · Qaraqalpaqsha</option>
+            <option value="ru">RUS · Русский</option>
+            <option value="en">ENG · English</option>
+          </select>
+          <label className="inline-flex items-center gap-2 rounded-full border border-[#E7DFD3] bg-white px-4 py-2 text-xs font-semibold text-zinc-800 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={only4x4}
+              onChange={(e) => setOnly4x4(e.target.checked)}
+              className="accent-[#0F5C6E]"
+            />
+            <Truck className="h-3.5 w-3.5 text-[#C2783B]" />
+            {t.filter4x4}
+          </label>
+        </>
+      }
+    >
+      {bookingSuccess && (
+        <div className="mb-6 flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-emerald-800">
+          <CheckCircle2 className="h-5 w-5 shrink-0" />
+          {bookingSuccess} · {t.timer24h}
         </div>
+      )}
 
-        {bookingSuccess && (
-          <div className="mt-6 flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-emerald-800">
-            <CheckCircle2 className="h-5 w-5 shrink-0" />
-            {bookingSuccess} · {t.timer24h}
-          </div>
-        )}
-
-        <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
           {guides
             .filter((g) => g.status === "approved")
             .filter((g) =>
@@ -145,8 +134,7 @@ export default function GuidesPage() {
                 </div>
               </div>
             ))}
-        </div>
-      </main>
+      </div>
 
       {bookingGuide && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
@@ -228,8 +216,6 @@ export default function GuidesPage() {
           </div>
         </div>
       )}
-
-      <SiteFooter />
-    </div>
+    </SectionTemplate>
   );
 }

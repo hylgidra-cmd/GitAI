@@ -91,7 +91,7 @@ export interface UIStrings {
 
 export const UI_TEXT: Record<Lang, UIStrings> = {
   kaa: {
-    brand: "Miras Audio",
+    brand: "GIT AI",
     brandTagline: "Qaraqalpaqstan, Ózbekstan hám Jipek jolı audio-gidi",
     online: "Onlayn",
     offlineMode: "Oflayn rejim",
@@ -121,7 +121,7 @@ export const UI_TEXT: Record<Lang, UIStrings> = {
     step2Desc: "Wi-Fi arqalı marshruttı saqlap alıń hám Moynaq penen Ústirtte internetsiz tıńlań.",
     step3Title: "AI-Gid hám Tirik Gidler",
     step3Desc: "Muzey bazasına tiykarlanǵan AI juwapları hám tekserilgen 4×4 ekspediciya gidleri.",
-    missionTitle: "Nege Miras Audio?",
+    missionTitle: "Nege GIT AI?",
     missionDesc:
       "Ózbekstanǵa jılına 11.6 mln nan aslam sayaxatshı keledi, biraq Qaraqalpaqstan hám aymaqlıq estelikler ushın sapalı oflayn audio-gid joq edi. Biz Qaraqalpaqstannan baslap, pútkil Ózbekstan hám dúnya bazarına shıǵatuǵın birinshi kóp tilli mádeniy platformanı jaratpaqtamız.",
     missionPoint1: "Qaraqalpaq tili (kaa) — tek tirik diktorlar dawısı (-16 LUFS)",
@@ -173,7 +173,7 @@ export const UI_TEXT: Record<Lang, UIStrings> = {
     footerProduct: "Platforma",
   },
   uz: {
-    brand: "Miras Audio",
+    brand: "GIT AI",
     brandTagline: "Qoraqalpog‘iston, O‘zbekiston va Ipak yo‘li audio-gidi",
     online: "Onlayn",
     offlineMode: "Oflayn rejim",
@@ -203,7 +203,7 @@ export const UI_TEXT: Record<Lang, UIStrings> = {
     step2Desc: "Wi-Fi orqali marshrutni yuklab oling va Mo‘ynoq hamda Ustyurtda internetsiz tinglang.",
     step3Title: "AI-Gid va Jonli Gidlar",
     step3Desc: "Muzey bazasiga tayangan AI javoblari va tekshirilgan 4×4 ekspeditsiya gidlari.",
-    missionTitle: "Nega Miras Audio?",
+    missionTitle: "Nega GIT AI?",
     missionDesc:
       "O‘zbekistonga yiliga 11.6 milliondan ortiq xorijiy sayyoh tashrif buyuradi, ammo Qoraqalpog‘iston va hududiy yodgorliklar uchun sifatli oflayn audio-gid yo‘q edi. Biz Qoraqalpog‘istondan boshlab butun O‘zbekiston va jahon bozoriga chiqadigan ko‘p tilli madaniy startapni yaratmoqdamiz.",
     missionPoint1: "Qoraqalpoq tili (kaa) — faqat professional jonli diktorlar ovozida (-16 LUFS)",
@@ -255,7 +255,7 @@ export const UI_TEXT: Record<Lang, UIStrings> = {
     footerProduct: "Platforma",
   },
   ru: {
-    brand: "Miras Audio",
+    brand: "GIT AI",
     brandTagline: "Аудиогид Каракалпакстана, Узбекистана и Шёлкового пути",
     online: "Онлайн",
     offlineMode: "Офлайн-режим",
@@ -285,7 +285,7 @@ export const UI_TEXT: Record<Lang, UIStrings> = {
     step2Desc: "Скачайте маршрут по Wi‑Fi и слушайте в Мойнаке и на Устюрте без связи.",
     step3Title: "AI-Гид и Живые гиды",
     step3Desc: "Ответы AI строго по музейной базе и проверенные гиды с внедорожниками 4×4.",
-    missionTitle: "Почему Miras Audio?",
+    missionTitle: "Почему GIT AI?",
     missionDesc:
       "Узбекистан принимает более 11,6 млн иностранных туристов в год, но для Каракалпакстана и древних крепостей не было офлайн-аудиогида с AI. Мы строим масштабируемую платформу от Каракалпакстана на весь Узбекистан и мировой рынок.",
     missionPoint1: "Каракалпакский язык (kaa) — только живые дикторы со студийным мастерингом (−16 LUFS)",
@@ -337,7 +337,7 @@ export const UI_TEXT: Record<Lang, UIStrings> = {
     footerProduct: "Платформа",
   },
   en: {
-    brand: "Miras Audio",
+    brand: "GIT AI",
     brandTagline: "Karakalpakstan, Uzbekistan & Silk Road Audio Guide",
     online: "Online",
     offlineMode: "Offline Mode",
@@ -367,9 +367,9 @@ export const UI_TEXT: Record<Lang, UIStrings> = {
     step2Desc: "Save full cluster routes on Wi-Fi and listen across Moynaq and Ustyurt with zero signal.",
     step3Title: "Grounded AI & Local Guides",
     step3Desc: "Museum-cited AI Q&A with photo OCR plus vetted local guides with 4×4 expedition vehicles.",
-    missionTitle: "Why Miras Audio?",
+    missionTitle: "Why GIT AI?",
     missionDesc:
-      "Uzbekistan welcomes over 11.6M international visitors annually, yet Karakalpakstan and regional heritage lacked an offline AI audio guide. Built multi-tenant from day one, Miras Audio starts in Karakalpakstan and scales across Uzbekistan and global cultural destinations.",
+      "Uzbekistan welcomes over 11.6M international visitors annually, yet Karakalpakstan and regional heritage lacked an offline AI audio guide. Built multi-tenant from day one, GIT AI starts in Karakalpakstan and scales across Uzbekistan and global cultural destinations.",
     missionPoint1: "Karakalpak (kaa) narrated exclusively by native voice actors (−16 LUFS mastered)",
     missionPoint2: "RAG AI answers strictly from curated museum sources and honestly refuses out-of-scope queries",
     missionPoint3: "Multi-tenant architecture ready for Samarkand, Bukhara, Khiva, and international expansion",

@@ -1,17 +1,16 @@
 {
-  "name": "Audio Guide — Uzbekistan & Karakalpakstan",
-  "short_name": "AudioGuide",
-  "description": "1-tap QR Audio Guide, Offline Routes, Grounded AI Guide & Verified Local Guides in Karakalpak, Uzbek, Russian, and English.",
+  "name": "GIT AI",
+  "short_name": "GIT AI",
+  "description": "1-tap QR offline audio guide, fact-grounded AI companion, and verified local guides in UZB, KAA, RUS, ENG.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#090d16",
-  "theme_color": "#0d9488",
+  "background_color": "#FAF7F2",
+  "theme_color": "#0F5C6E",
   "icons": [
     {
       "src": "/icon.svg",
       "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "type": "image/svg+xml"
     }
   ]
 }

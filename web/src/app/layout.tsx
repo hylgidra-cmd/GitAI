@@ -16,9 +16,9 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Miras Audio — Karakalpakstan, Uzbekistan & Silk Road Audio Guide",
+  title: "GIT AI — Karakalpakstan, Uzbekistan & Global Audio Guide",
   description:
-    "1-tap QR offline audio guide, fact-grounded AI companion, and verified local guides in Karakalpak, Uzbek, Russian, and English.",
+    "GIT AI: 1-tap QR offline audio guide, fact-grounded AI companion, and verified local guides in UZB, KAA, RUS, and ENG.",
   manifest: "/manifest.json",
 };
 

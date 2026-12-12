@@ -4,8 +4,7 @@ import React, { useEffect, useState } from "react";
 import { UI_TEXT } from "@/i18n/messages";
 import { PlaceItem, STATIC_PLACES, fetchPlaces } from "@/lib/api";
 import { useApp } from "@/components/AppProvider";
-import SiteHeader from "@/components/SiteHeader";
-import SiteFooter from "@/components/SiteFooter";
+import SectionTemplate from "@/components/templates/SectionTemplate";
 
 export default function CmsPage() {
   const { lang, aiEnabled, setAiEnabled, aiCostToday } = useApp();
@@ -38,22 +37,12 @@ export default function CmsPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF7F2]">
-      <SiteHeader />
-
-      <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-10 sm:px-6">
-        <div>
-          <span className="text-xs font-bold uppercase tracking-widest text-[#C2783B]">
-            {t.navAdmin}
-          </span>
-          <h1 className="font-editorial mt-1 text-3xl font-bold text-zinc-900 sm:text-4xl">
-            {t.cmsTitle}
-          </h1>
-          <p className="mt-2 text-sm text-zinc-600">
-            Two-step editorial publication workflow (CM-04), AI spend monitor (AD-03), and Emergency
-            Kill Switch (AD-04).
-          </p>
-        </div>
+    <SectionTemplate
+      badge={t.navAdmin}
+      title={t.cmsTitle}
+      subtitle="Two-step editorial publication workflow (CM-04), AI spend monitor (AD-03), and Emergency Kill Switch (AD-04)."
+    >
+      <div className="space-y-6">
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="rounded-3xl border border-[#E7DFD3] bg-white p-5 shadow-2xs">
@@ -150,9 +139,7 @@ export default function CmsPage() {
             </table>
           </div>
         </div>
-      </main>
-
-      <SiteFooter />
-    </div>
+      </div>
+    </SectionTemplate>
   );
 }

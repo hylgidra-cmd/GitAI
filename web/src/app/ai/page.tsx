@@ -13,8 +13,7 @@ import {
 } from "@/lib/api";
 import { enqueueAnalyticsEvent } from "@/lib/offline";
 import { useApp } from "@/components/AppProvider";
-import SiteHeader from "@/components/SiteHeader";
-import SiteFooter from "@/components/SiteFooter";
+import SectionTemplate from "@/components/templates/SectionTemplate";
 
 export default function AIGuidePage() {
   const { lang, isOnline, aiEnabled, addAiCost } = useApp();
@@ -104,19 +103,20 @@ export default function AIGuidePage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF7F2]">
-      <SiteHeader />
-
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-10 sm:px-6">
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-          <div className="lg:col-span-5">
-            <div className="rounded-3xl border border-[#E7DFD3] bg-white p-6 shadow-sm">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#E6F3F5] px-3 py-1 text-xs font-bold text-[#0F5C6E]">
-                <Sparkles className="h-3.5 w-3.5" />
-                Grounded RAG · Zero Hallucination
-              </div>
-              <h1 className="font-editorial mt-3 text-3xl font-bold text-zinc-900">{t.aiTitle}</h1>
-              <p className="mt-2 text-sm text-zinc-600">{t.aiSub}</p>
+    <SectionTemplate
+      badge={t.navAI}
+      title={t.aiTitle}
+      subtitle={t.aiSub}
+      actions={
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E6F3F5] px-4 py-2 text-xs font-bold text-[#0F5C6E]">
+          <Sparkles className="h-3.5 w-3.5" />
+          Grounded RAG · Zero Hallucination
+        </span>
+      }
+    >
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+        <div className="lg:col-span-5">
+          <div className="rounded-3xl border border-[#E7DFD3] bg-white p-6 shadow-sm">
 
               {!isOnline && (
                 <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
@@ -326,9 +326,6 @@ export default function AIGuidePage() {
             )}
           </div>
         </div>
-      </main>
-
-      <SiteFooter />
-    </div>
+    </SectionTemplate>
   );
 }

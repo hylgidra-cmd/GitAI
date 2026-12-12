@@ -550,16 +550,16 @@ export const PLACES_DATASET: PlaceItem[] = [
     bodies: {
       kaa:
         "Registan — Samarqandtıń tariyxıy orayı hám Jipek jolınıń eń belgili arxitekturalıq ansambli. Bul jerde XV–XVII ásirlerde qurılǵan úsh ullı medrese birlesken.\n\n" +
-        "Miras Audio platformasınıń kóp aymaqlı arxitekturası arqalı Qaraqalpaqstannan keyin Samarqand, Buxara hám Xiywa obyektleri birdey standartta qosılıp baradı.",
+        "GIT AI platformasınıń kóp aymaqlı arxitekturası arqalı Qaraqalpaqstannan keyin Samarqand, Buxara hám Xiywa obyektleri birdey standartta qosılıp baradı.",
       uz:
         "Registon — Samarqandning tarixiy markazi va Buyuk Ipak yo‘lining eng mashhur me’moriy ansambli. Bu yerda XV–XVII asrlarda bunyod etilgan Ulug‘bek, Sherdor va Tillakori madrasalari uyg‘unlashgan.\n\n" +
-        "Miras Audio’ning ko‘p hududli arxitekturasi Qoraqalpog‘istondan so‘ng Samarqand, Buxoro, Xiva va xalqaro shaharlarni yagona platformada birlashtiradi.",
+        "GIT AI’ning ko‘p hududli arxitekturasi Qoraqalpog‘istondan so‘ng Samarqand, Buxoro, Xiva va xalqaro shaharlarni yagona platformada birlashtiradi.",
       ru:
         "Регистан — историческое сердце Самарканда и один из величайших архитектурных ансамблей Шёлкового пути, объединяющий медресе Улугбека, Шердор и Тилля-Кари.\n\n" +
-        "Мультитенантная архитектура Miras Audio позволяет бесшовно масштабировать платформу из Каракалпакстана на Самарканд, Бухару, Хиву и зарубежные направления.",
+        "Мультитенантная архитектура GIT AI позволяет бесшовно масштабировать платформу из Каракалпакстана на Самарканд, Бухару, Хиву и зарубежные направления.",
       en:
         "Registan Square is the historic heart of Samarkand and one of the Silk Road's most celebrated architectural ensembles, uniting the Ulugh Beg, Sher-Dor, and Tilya-Kori madrasahs.\n\n" +
-        "Miras Audio's multi-tenant architecture scales seamlessly from Karakalpakstan across Samarkand, Bukhara, Khiva, and international cultural capitals.",
+        "GIT AI's multi-tenant architecture scales seamlessly from Karakalpakstan across Samarkand, Bukhara, Khiva, and international cultural capitals.",
     },
     audio_duration_s: 105,
     paragraph_timings: [

@@ -19,8 +19,7 @@ import {
   saveBundleOffline,
 } from "@/lib/offline";
 import { useApp } from "@/components/AppProvider";
-import SiteHeader from "@/components/SiteHeader";
-import SiteFooter from "@/components/SiteFooter";
+import SectionTemplate from "@/components/templates/SectionTemplate";
 
 export default function RoutesPage() {
   const { lang } = useApp();
@@ -55,27 +54,18 @@ export default function RoutesPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF7F2]">
-      <SiteHeader />
-
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-10 sm:px-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <span className="text-xs font-bold uppercase tracking-widest text-[#C2783B]">
-              {t.navRoutes}
-            </span>
-            <h1 className="font-editorial mt-1 text-3xl font-bold text-zinc-900 sm:text-4xl">
-              {t.routesTitle}
-            </h1>
-            <p className="mt-2 text-sm text-zinc-600">{t.routesSubtitle}</p>
-          </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E7DFD3] bg-white px-4 py-2 text-xs font-medium text-zinc-600">
-            <Route className="h-4 w-4 text-[#0F5C6E]" />
-            {t.bundleSizeLimit}
-          </span>
-        </div>
-
-        <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
+    <SectionTemplate
+      badge={t.navRoutes}
+      title={t.routesTitle}
+      subtitle={t.routesSubtitle}
+      actions={
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E7DFD3] bg-white px-4 py-2 text-xs font-medium text-zinc-600">
+          <Route className="h-4 w-4 text-[#0F5C6E]" />
+          {t.bundleSizeLimit}
+        </span>
+      }
+    >
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
           {routes.map((r) => {
             const key = `${r.slug}:${lang}`;
             const saved = savedBundles[key];
@@ -153,10 +143,7 @@ export default function RoutesPage() {
               </div>
             );
           })}
-        </div>
-      </main>
-
-      <SiteFooter />
-    </div>
+      </div>
+    </SectionTemplate>
   );
 }

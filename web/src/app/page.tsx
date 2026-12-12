@@ -17,8 +17,7 @@ import {
 import { UI_TEXT } from "@/i18n/messages";
 import { STATIC_PLACES } from "@/lib/api";
 import { useApp } from "@/components/AppProvider";
-import SiteHeader from "@/components/SiteHeader";
-import SiteFooter from "@/components/SiteFooter";
+import HomeTemplate from "@/components/templates/HomeTemplate";
 
 export default function HomePage() {
   const { lang } = useApp();
@@ -57,9 +56,7 @@ export default function HomePage() {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF7F2] text-zinc-900">
-      <SiteHeader />
-
+    <HomeTemplate>
       {/* ==================== HERO SECTION ==================== */}
       <section className="relative overflow-hidden border-b border-[#E7DFD3] bg-gradient-to-b from-[#F5EFE6] to-[#FAF7F2]">
         <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:py-20">
@@ -256,8 +253,6 @@ export default function HomePage() {
           </div>
         </div>
       </section>
-
-      <SiteFooter />
-    </div>
+    </HomeTemplate>
   );
 }
