@@ -19,6 +19,8 @@ export default function AudioPlayer({ place, lang, autoStart = false }: Props) {
   const [currentTime, setCurrentTime] = useState(0);
   const [speed, setSpeed] = useState(1.0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const milestonesRef = useRef<Set<number>>(new Set());
 
   const duration = place.audio_duration_s || 90;
   const paragraphs = place.bodies[lang]
@@ -32,9 +34,24 @@ export default function AudioPlayer({ place, lang, autoStart = false }: Props) {
     return Math.min(paragraphs.length - 1, Math.floor(currentTime / share));
   })();
 
+  function trackMilestones(sec: number) {
+    const pct = (sec / Math.max(1, duration)) * 100;
+    for (const m of [25, 50, 80, 100]) {
+      if (pct >= m && !milestonesRef.current.has(m)) {
+        milestonesRef.current.add(m);
+        enqueueAnalyticsEvent("audio_progress", { place_id: place.id, lang, milestone: m });
+      }
+    }
+  }
+
   useEffect(() => {
     setPlaying(false);
     setCurrentTime(0);
+    milestonesRef.current = new Set();
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+    }
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
@@ -82,12 +99,21 @@ export default function AudioPlayer({ place, lang, autoStart = false }: Props) {
     setupMediaSession();
     recordHistory(place.slug);
     enqueueAnalyticsEvent("audio_play", { place_id: place.id, lang });
+
+    if (place.audio_url && audioRef.current) {
+      audioRef.current.currentTime = fromSec;
+      audioRef.current.playbackRate = speed;
+      audioRef.current.play().catch(() => speakText(fromSec, speed));
+      return;
+    }
+
     speakText(fromSec, speed);
 
     if (timerRef.current) clearInterval(timerRef.current);
     timerRef.current = setInterval(() => {
       setCurrentTime((prev) => {
         const next = prev + 0.5 * speed;
+        trackMilestones(next);
         if (next >= duration) {
           if (timerRef.current) clearInterval(timerRef.current);
           setPlaying(false);
@@ -101,6 +127,7 @@ export default function AudioPlayer({ place, lang, autoStart = false }: Props) {
 
   function pausePlayback() {
     setPlaying(false);
+    if (audioRef.current) audioRef.current.pause();
     if (timerRef.current) clearInterval(timerRef.current);
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
@@ -110,7 +137,9 @@ export default function AudioPlayer({ place, lang, autoStart = false }: Props) {
   function seekBy(deltaSec: number) {
     setCurrentTime((prev) => {
       const next = Math.max(0, Math.min(duration, prev + deltaSec));
-      if (playing) {
+      if (place.audio_url && audioRef.current) {
+        audioRef.current.currentTime = next;
+      } else if (playing) {
         speakText(next, speed);
       }
       return next;
@@ -121,7 +150,9 @@ export default function AudioPlayer({ place, lang, autoStart = false }: Props) {
     const idx = SPEEDS.indexOf(speed);
     const nextSpeed = SPEEDS[(idx + 1) % SPEEDS.length];
     setSpeed(nextSpeed);
-    if (playing) {
+    if (place.audio_url && audioRef.current) {
+      audioRef.current.playbackRate = nextSpeed;
+    } else if (playing) {
       speakText(currentTime, nextSpeed);
     }
   }
@@ -134,6 +165,22 @@ export default function AudioPlayer({ place, lang, autoStart = false }: Props) {
 
   return (
     <div className="rounded-2xl border border-teal-500/30 bg-slate-900/90 p-5 shadow-xl">
+      {place.audio_url && (
+        <audio
+          ref={audioRef}
+          src={place.audio_url}
+          preload="metadata"
+          onTimeUpdate={(e) => {
+            const sec = e.currentTarget.currentTime;
+            setCurrentTime(sec);
+            trackMilestones(sec);
+          }}
+          onEnded={() => {
+            setPlaying(false);
+            enqueueAnalyticsEvent("audio_complete", { place_id: place.id, lang });
+          }}
+        />
+      )}
       {/* Player Header & Controls (AG-04) */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">

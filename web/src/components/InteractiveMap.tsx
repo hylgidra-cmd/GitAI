@@ -1,8 +1,19 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Lang, UI_TEXT } from "@/i18n/messages";
 import { PlaceItem } from "@/lib/api";
+
+function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6371000;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
 
 interface Props {
   places: PlaceItem[];
@@ -24,6 +35,35 @@ export default function InteractiveMap({
   onSimulateGeofence,
 }: Props) {
   const t = UI_TEXT[lang];
+  const [gpsActive, setGpsActive] = useState(false);
+  const [nearestInfo, setNearestInfo] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!gpsActive || typeof navigator === "undefined" || !("geolocation" in navigator)) return;
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        const { latitude, longitude } = pos.coords;
+        let closest: PlaceItem | null = null;
+        let minDist = Infinity;
+        for (const p of places) {
+          const d = haversineMeters(latitude, longitude, p.lat, p.lng);
+          if (d < minDist) {
+            minDist = d;
+            closest = p;
+          }
+        }
+        if (closest) {
+          setNearestInfo(`${closest.titles[lang]} (${Math.round(minDist)} m)`);
+          if (minDist <= closest.geofence_radius_m) {
+            onSimulateGeofence(closest);
+          }
+        }
+      },
+      () => setNearestInfo("GPS permission denied or unavailable"),
+      { enableHighAccuracy: true, maximumAge: 5000 }
+    );
+    return () => navigator.geolocation.clearWatch(watchId);
+  }, [gpsActive, places, lang, onSimulateGeofence]);
 
   // Normalize lat/lng to SVG viewport (lat 41.8..43.9, lng 58.9..61.0)
   const toXY = (lat: number, lng: number) => {
@@ -39,17 +79,33 @@ export default function InteractiveMap({
           <span className="inline-block h-2.5 w-2.5 rounded-full bg-teal-400" />
           <span>MapLibre / PMTiles Offline Vector Canvas · Qaraqalpaqstan & Xorezm</span>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            const current = places.find((p) => p.slug === selectedSlug) || places[0];
-            if (current) onSimulateGeofence(current);
-          }}
-          className="rounded-lg border border-amber-400/40 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-300 hover:bg-amber-500/20 cursor-pointer"
-        >
-          📍 GPS Geofence Test ({t.geofenceAction})
-        </button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setGpsActive((v) => !v)}
+            className={`rounded-lg border px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+              gpsActive
+                ? "border-emerald-400/50 bg-emerald-500/20 text-emerald-200"
+                : "border-slate-700 bg-slate-800 text-slate-300 hover:border-teal-400"
+            }`}
+          >
+            {gpsActive ? "📡 Live GPS: ON" : "📡 Live GPS"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const current = places.find((p) => p.slug === selectedSlug) || places[0];
+              if (current) onSimulateGeofence(current);
+            }}
+            className="rounded-lg border border-amber-400/40 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-300 hover:bg-amber-500/20 cursor-pointer"
+          >
+            📍 Geofence Test ({t.geofenceAction})
+          </button>
+        </div>
       </div>
+      {nearestInfo && (
+        <div className="mb-2 text-[11px] text-teal-300">📡 Nearest: {nearestInfo}</div>
+      )}
 
       <div className="relative overflow-hidden rounded-xl border border-slate-800 bg-gradient-to-br from-slate-950 via-slate-900 to-teal-950/40">
         <svg viewBox="0 0 600 300" className="h-64 w-full">

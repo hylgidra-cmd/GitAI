@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { LANG_LABELS, Lang, UI_TEXT } from "@/i18n/messages";
 import {
@@ -11,6 +11,12 @@ import {
   STATIC_PLACES,
   STATIC_ROUTES,
   askAIGuide,
+  askAIImage,
+  askAIVoice,
+  requestOtp,
+  sendAIFeedback,
+  sendGuideRequest,
+  verifyOtp,
 } from "@/lib/api";
 import {
   SavedBundle,
@@ -51,11 +57,23 @@ export default function HomePage() {
   // AI state (AI-01..08)
   const [question, setQuestion] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
   const [aiHistory, setAiHistory] = useState<
     Array<{ q: string; res: AIResponse; mode: "text" | "voice" | "photo"; feedback?: string }>
   >([]);
   const [aiEnabled, setAiEnabled] = useState(true);
   const [aiCostToday, setAiCostToday] = useState(0.18);
+
+  // Passwordless OTP Auth state (NF-08)
+  const [authUser, setAuthUser] = useState<{ email: string; role?: string } | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [otpEmail, setOtpEmail] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+  const [otpStep, setOtpStep] = useState<"email" | "code">("email");
+  const [otpStatus, setOtpStatus] = useState<string | null>(null);
 
   // Guides state (GD-01..04)
   const [guides, setGuides] = useState<GuideItem[]>(STATIC_GUIDES);
@@ -123,6 +141,64 @@ export default function HomePage() {
     setAiCostToday((c) => Number((c + 0.006).toFixed(3)));
     setQuestion("");
     setAiLoading(false);
+  }
+
+  async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file || !aiEnabled) return;
+    setAiLoading(true);
+    enqueueAnalyticsEvent("ai_query", { mode: "photo", lang, place_id: selectedPlace.id });
+    const res = await askAIImage(file, lang, selectedPlace.id, question.trim());
+    setAiHistory((prev) => [{ q: `📷 ${file.name}${question ? ` — ${question}` : ""}`, res, mode: "photo" }, ...prev]);
+    setAiCostToday((c) => Number((c + 0.009).toFixed(3)));
+    setQuestion("");
+    setAiLoading(false);
+    e.target.value = "";
+  }
+
+  async function handleVoiceToggle() {
+    if (!aiEnabled || lang === "kaa") return;
+    if (isRecording && mediaRecorderRef.current) {
+      mediaRecorderRef.current.stop();
+      setIsRecording(false);
+      return;
+    }
+    if (typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const recorder = new MediaRecorder(stream);
+        audioChunksRef.current = [];
+        recorder.ondataavailable = (ev) => {
+          if (ev.data.size > 0) audioChunksRef.current.push(ev.data);
+        };
+        recorder.onstop = async () => {
+          stream.getTracks().forEach((tr) => tr.stop());
+          const blob = new Blob(audioChunksRef.current, { type: "audio/webm" });
+          setAiLoading(true);
+          enqueueAnalyticsEvent("ai_query", { mode: "voice", lang, place_id: selectedPlace.id });
+          const res = await askAIVoice(
+            blob,
+            lang,
+            selectedPlace.id,
+            question.trim() || "Savitsky Museum 1966 Nukus"
+          );
+          setAiHistory((prev) => [
+            { q: question.trim() || "🎙 Voice question", res, mode: "voice" },
+            ...prev,
+          ]);
+          setAiCostToday((c) => Number((c + 0.008).toFixed(3)));
+          setQuestion("");
+          setAiLoading(false);
+        };
+        mediaRecorderRef.current = recorder;
+        recorder.start();
+        setIsRecording(true);
+        return;
+      } catch {
+        // Microphone denied/unavailable: fallback to hint text
+      }
+    }
+    await handleAskAI("voice", question || "Savitsky Museum founded 1966 avant-garde collection");
   }
 
   function handleDownloadBundle(routeSlug: string, mb: number) {
@@ -193,23 +269,32 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* 1-Tap Language Switcher: kaa, uz, ru, en */}
-          <div className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 p-1">
-            {(["kaa", "uz", "ru", "en"] as Lang[]).map((code) => (
-              <button
-                key={code}
-                type="button"
-                onClick={() => setLang(code)}
-                className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
-                  lang === code
-                    ? "bg-teal-500 text-slate-950 shadow"
-                    : "text-slate-300 hover:bg-slate-800"
-                }`}
-              >
-                {LANG_LABELS[code].short} ·{" "}
-                <span className="font-normal">{LANG_LABELS[code].native}</span>
-              </button>
-            ))}
+          {/* 1-Tap Language Switcher: kaa, uz, ru, en + OTP Login */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 p-1">
+              {(["kaa", "uz", "ru", "en"] as Lang[]).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => setLang(code)}
+                  className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                    lang === code
+                      ? "bg-teal-500 text-slate-950 shadow"
+                      : "text-slate-300 hover:bg-slate-800"
+                  }`}
+                >
+                  {LANG_LABELS[code].short} ·{" "}
+                  <span className="font-normal">{LANG_LABELS[code].native}</span>
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setAuthModalOpen(true)}
+              className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-slate-200 hover:border-teal-400 cursor-pointer"
+            >
+              {authUser ? `👤 ${authUser.email.split("@")[0]}` : "🔐 OTP Login"}
+            </button>
           </div>
         </div>
 
@@ -537,31 +622,35 @@ export default function HomePage() {
                     <button
                       type="button"
                       disabled={aiLoading || !aiEnabled || lang === "kaa"}
-                      onClick={() =>
-                        handleAskAI(
-                          "voice",
-                          question || "Savitsky Museum founded 1966 avant-garde collection"
-                        )
-                      }
+                      onClick={() => void handleVoiceToggle()}
                       title={
                         lang === "kaa"
                           ? "Voice STT/TTS disabled for kaa until week-1 spike >= 4.0 (R1, AC-06)"
                           : "Push-to-talk Voice STT -> RAG -> Audio"
                       }
-                      className="rounded-xl border border-teal-400/40 bg-teal-500/10 px-3.5 py-2.5 text-xs font-bold text-teal-300 hover:bg-teal-500/20 disabled:opacity-40 cursor-pointer"
+                      className={`rounded-xl border px-3.5 py-2.5 text-xs font-bold disabled:opacity-40 cursor-pointer ${
+                        isRecording
+                          ? "border-rose-400 bg-rose-500/20 text-rose-200 animate-pulse"
+                          : "border-teal-400/40 bg-teal-500/10 text-teal-300 hover:bg-teal-500/20"
+                      }`}
                     >
-                      🎙 {t.aiVoiceBtn} {lang === "kaa" ? "(Text only for KAA)" : ""}
+                      {isRecording
+                        ? "⏹ Stop & Send Voice"
+                        : `🎙 ${t.aiVoiceBtn}${lang === "kaa" ? " (Text only for KAA)" : ""}`}
                     </button>
 
+                    <input
+                      ref={photoInputRef}
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={(e) => void handlePhotoUpload(e)}
+                      className="hidden"
+                    />
                     <button
                       type="button"
                       disabled={aiLoading || !aiEnabled}
-                      onClick={() =>
-                        handleAskAI(
-                          "photo",
-                          question || "Mizdakhan Mazlumkhan Sulu underground mausoleum inscription"
-                        )
-                      }
+                      onClick={() => photoInputRef.current?.click()}
                       className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-3.5 py-2.5 text-xs font-bold text-amber-300 hover:bg-amber-500/20 disabled:opacity-40 cursor-pointer"
                     >
                       📷 {t.aiPhotoBtn}
@@ -666,6 +755,8 @@ export default function HomePage() {
                             const copy = [...aiHistory];
                             copy[idx].feedback = "helpful";
                             setAiHistory(copy);
+                            enqueueAnalyticsEvent("ai_feedback", { rating: "helpful", lang });
+                            void sendAIFeedback(item.res.message_id, "helpful");
                           }}
                           className={`rounded-lg px-2.5 py-1 border cursor-pointer ${
                             item.feedback === "helpful"
@@ -681,6 +772,8 @@ export default function HomePage() {
                             const copy = [...aiHistory];
                             copy[idx].feedback = "not_helpful";
                             setAiHistory(copy);
+                            enqueueAnalyticsEvent("ai_feedback", { rating: "not_helpful", lang });
+                            void sendAIFeedback(item.res.message_id, "not_helpful");
                           }}
                           className={`rounded-lg px-2.5 py-1 border cursor-pointer ${
                             item.feedback === "not_helpful"
@@ -696,6 +789,8 @@ export default function HomePage() {
                             const copy = [...aiHistory];
                             copy[idx].feedback = "reported";
                             setAiHistory(copy);
+                            enqueueAnalyticsEvent("ai_feedback", { rating: "error", lang });
+                            void sendAIFeedback(item.res.message_id, "error");
                           }}
                           className="rounded-lg border border-slate-700 px-2.5 py-1 text-slate-400 hover:text-amber-300 cursor-pointer"
                         >
@@ -885,8 +980,14 @@ export default function HomePage() {
                   <p className="text-[11px] text-amber-300">{t.timer24h}</p>
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       enqueueAnalyticsEvent("request_sent", { guide_id: bookingGuide.id });
+                      await sendGuideRequest(bookingGuide.id, {
+                        date_from: bookingDates.from,
+                        date_to: bookingDates.to,
+                        group_size: bookingDates.group,
+                        notes: bookingDates.notes,
+                      });
                       setBookingSuccess(
                         `${t.requestSent} (${bookingGuide.display_name}, ${bookingDates.from} → ${bookingDates.to})`
                       );
@@ -1053,6 +1154,88 @@ export default function HomePage() {
           </div>
         )}
       </main>
+
+      {/* Passwordless OTP Auth Modal (NF-08, AI-07 30 req/day) */}
+      {authModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+          <div className="w-full max-w-sm rounded-2xl border border-slate-700 bg-slate-900 p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-white">🔐 Passwordless OTP Login</h3>
+              <button
+                type="button"
+                onClick={() => setAuthModalOpen(false)}
+                className="text-slate-400 hover:text-white cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <p className="text-xs text-slate-400">
+              Sign in with a 6-digit email code to unlock 30 AI requests/day and direct guide booking requests.
+            </p>
+            {otpStatus && (
+              <div className="rounded-lg border border-teal-500/30 bg-teal-500/10 p-2.5 text-xs text-teal-200">
+                {otpStatus}
+              </div>
+            )}
+            {otpStep === "email" ? (
+              <div className="space-y-3">
+                <input
+                  type="email"
+                  value={otpEmail}
+                  onChange={(e) => setOtpEmail(e.target.value)}
+                  placeholder="tourist@example.com"
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-sm text-white"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!otpEmail.includes("@")) return;
+                    const res = await requestOtp(otpEmail.trim());
+                    if (res.ok) {
+                      setOtpStep("code");
+                      setOtpStatus("OTP code sent! Enter the 6-digit code below.");
+                    } else {
+                      setOtpStatus(res.detail || "Unable to request OTP.");
+                    }
+                  }}
+                  className="w-full rounded-xl bg-teal-500 py-2.5 text-xs font-bold text-slate-950 hover:bg-teal-400 cursor-pointer"
+                >
+                  Send 6-Digit Code
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <input
+                  type="text"
+                  maxLength={6}
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value)}
+                  placeholder="123456"
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-center font-mono text-lg tracking-widest text-white"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await verifyOtp(otpEmail.trim(), otpCode.trim());
+                    if (res.ok && res.email) {
+                      setAuthUser({ email: res.email, role: res.role });
+                      setAuthModalOpen(false);
+                      setOtpStatus(null);
+                      setOtpStep("email");
+                      setOtpCode("");
+                    } else {
+                      setOtpStatus(res.detail || "Invalid code");
+                    }
+                  }}
+                  className="w-full rounded-xl bg-teal-500 py-2.5 text-xs font-bold text-slate-950 hover:bg-teal-400 cursor-pointer"
+                >
+                  Verify & Sign In
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

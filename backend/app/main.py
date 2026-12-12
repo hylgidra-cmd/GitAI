@@ -5,10 +5,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.router import api_router
+from app.core.config import settings
 
 app = FastAPI(
     title="Audio Guide API",
-    version="0.3.0",
+    version="0.4.0",
     openapi_url="/api/v1/openapi.json",
     docs_url="/docs",
 )
@@ -18,9 +19,11 @@ app = FastAPI(
 def root_health() -> dict:
     return {"status": "ok", "service": "Audio Guide API"}
 
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_origins=settings.cors_origins,
+    allow_origin_regex=settings.cors_origin_regex,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

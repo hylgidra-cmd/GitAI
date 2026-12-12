@@ -12,6 +12,7 @@ dependencies = [
   "pydantic-settings>=2.4",
   "pyjwt>=2.8",
   "pgvector>=0.3",
+  "httpx>=0.27",
 ]
 
 [project.optional-dependencies]

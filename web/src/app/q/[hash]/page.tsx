@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { LANG_LABELS, Lang, UI_TEXT } from "@/i18n/messages";
-import { STATIC_PLACES } from "@/lib/api";
+import { PlaceItem, STATIC_PLACES, fetchPlaceByQR } from "@/lib/api";
 import { enqueueAnalyticsEvent } from "@/lib/offline";
 import AudioPlayer from "@/components/AudioPlayer";
 
@@ -17,6 +17,10 @@ export default function QRPlacePage() {
   const params = useParams<{ hash: string }>();
   const searchParams = useSearchParams();
   const [lang, setLang] = useState<Lang>("en");
+  const initialPlace =
+    STATIC_PLACES.find((p) => p.qr_hash === params.hash || p.slug === params.hash) ||
+    STATIC_PLACES[0];
+  const [place, setPlace] = useState<PlaceItem>(initialPlace);
 
   useEffect(() => {
     const qLang = searchParams.get("lang") as Lang | null;
@@ -33,9 +37,15 @@ export default function QRPlacePage() {
     }
   }, [searchParams]);
 
-  const place =
-    STATIC_PLACES.find((p) => p.qr_hash === params.hash || p.slug === params.hash) ||
-    STATIC_PLACES[0];
+  useEffect(() => {
+    let active = true;
+    fetchPlaceByQR(params.hash, lang).then((resolved) => {
+      if (active) setPlace(resolved);
+    });
+    return () => {
+      active = false;
+    };
+  }, [params.hash, lang]);
 
   useEffect(() => {
     enqueueAnalyticsEvent("qr_scan", { place_id: place.id, qr_hash: params.hash });

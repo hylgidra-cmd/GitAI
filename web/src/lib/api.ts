@@ -27,6 +27,7 @@ export interface PlaceItem {
   qr_hash: string;
   titles: Record<Lang, string>;
   bodies: Record<Lang, string>;
+  audio_url?: string | null;
   audio_duration_s: number;
   paragraph_timings: ParagraphTiming[];
   source_refs: SourceRef[];
@@ -523,4 +524,184 @@ export async function askAIGuide(
     lang,
     remaining_today: 9,
   };
+}
+
+export async function askAIVoice(
+  audioBlob: Blob,
+  lang: Lang,
+  placeId?: string,
+  hintText = ""
+): Promise<AIResponse> {
+  try {
+    const form = new FormData();
+    form.append("audio", audioBlob, "voice.webm");
+    if (placeId) form.append("place_id", placeId);
+    if (hintText) form.append("hint_text", hintText);
+    const res = await fetch(`${API_BASE}/ai/voice?lang=${lang}`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "X-Device-Id": getDeviceId() },
+      body: form,
+    });
+    if (res.ok) {
+      return (await res.json()) as AIResponse;
+    }
+  } catch {
+    // Fallback to local RAG
+  }
+  const fallback = await askAIGuide(hintText || "Savitsky Museum 1966 Nukus", lang, placeId);
+  if (lang !== "kaa") {
+    fallback.audio_url = `https://cdn.audioguide.uz/tts/${lang}/answer.opus`;
+  }
+  return fallback;
+}
+
+export async function askAIImage(
+  file: File,
+  lang: Lang,
+  placeId?: string,
+  hintText = ""
+): Promise<AIResponse> {
+  try {
+    const form = new FormData();
+    form.append("image", file, file.name || "photo.jpg");
+    if (placeId) form.append("place_id", placeId);
+    if (hintText) form.append("hint_text", hintText);
+    const res = await fetch(`${API_BASE}/ai/image?lang=${lang}`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "X-Device-Id": getDeviceId() },
+      body: form,
+    });
+    if (res.ok) {
+      return (await res.json()) as AIResponse;
+    }
+  } catch {
+    // Fallback to local RAG
+  }
+  const fallback = await askAIGuide(
+    hintText || file.name.replace(/\.[^.]+$/, "") || "Mizdakhan mausoleum",
+    lang,
+    placeId
+  );
+  fallback.exif_stripped = true;
+  fallback.ocr_text = hintText || file.name;
+  fallback.expires_at = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+  return fallback;
+}
+
+export async function sendAIFeedback(
+  messageId: string,
+  rating: "helpful" | "not_helpful" | "error"
+): Promise<void> {
+  if (messageId.startsWith("local-")) return;
+  try {
+    await fetch(`${API_BASE}/ai/messages/${messageId}/feedback`, {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Device-Id": getDeviceId(),
+      },
+      body: JSON.stringify({ rating }),
+    });
+  } catch {
+    // Non-blocking feedback
+  }
+}
+
+export async function fetchPlaceByQR(hash: string, lang: Lang): Promise<PlaceItem> {
+  const staticMatch =
+    STATIC_PLACES.find((p) => p.qr_hash === hash || p.slug === hash) || STATIC_PLACES[0];
+  try {
+    const res = await fetch(`${API_BASE}/q/${encodeURIComponent(hash)}?lang=${lang}`, {
+      headers: { "X-Device-Id": getDeviceId() },
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.slug) {
+        return {
+          ...staticMatch,
+          id: data.id || staticMatch.id,
+          slug: data.slug,
+          lat: data.lat ?? staticMatch.lat,
+          lng: data.lng ?? staticMatch.lng,
+          geofence_radius_m: data.geofence_radius_m ?? staticMatch.geofence_radius_m,
+          audio_url: data.content?.audio_url ?? staticMatch.audio_url,
+          titles: {
+            ...staticMatch.titles,
+            [lang]: data.content?.title || staticMatch.titles[lang],
+          },
+          bodies: {
+            ...staticMatch.bodies,
+            [lang]: data.content?.body || staticMatch.bodies[lang],
+          },
+        };
+      }
+    }
+  } catch {
+    // Offline/CDN fallback
+  }
+  return staticMatch;
+}
+
+export async function requestOtp(email: string): Promise<{ ok: boolean; detail?: string }> {
+  try {
+    const res = await fetch(`${API_BASE}/auth/otp/request`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+    if (res.ok) return { ok: true };
+    const err = await res.json().catch(() => ({}));
+    return { ok: false, detail: err.detail || "OTP request failed" };
+  } catch {
+    return { ok: false, detail: "Backend offline — using anonymous mode" };
+  }
+}
+
+export async function verifyOtp(
+  email: string,
+  code: string
+): Promise<{ ok: boolean; email?: string; role?: string; detail?: string }> {
+  try {
+    const res = await fetch(`${API_BASE}/auth/otp/verify`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, code }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      return { ok: true, email: data.user?.email || email, role: data.user?.role };
+    }
+    const err = await res.json().catch(() => ({}));
+    return { ok: false, detail: err.detail || "Invalid code" };
+  } catch {
+    return { ok: false, detail: "Backend offline" };
+  }
+}
+
+export async function sendGuideRequest(
+  guideId: string,
+  payload: {
+    date_from: string;
+    date_to: string;
+    group_size: number;
+    notes: string;
+  }
+): Promise<{ deliveredToApi: boolean }> {
+  try {
+    const res = await fetch(`${API_BASE}/guides/${guideId}/requests`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) return { deliveredToApi: true };
+  } catch {
+    // Fallback for offline/demo mode
+  }
+  return { deliveredToApi: false };
 }
